@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <clipPath id="c"><circle cx="60" cy="60" r="60"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="120" height="120" fill="#1b1b20"/>
+    <rect width="120" height="120" fill="url(#bg)"/>
+    <radialGradient id="bg" cx="50%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#26262d"/><stop offset="100%" stop-color="#141417"/>
+    </radialGradient>
+    <!-- suit -->
+    <path d="M18 120 V104 C18 90 34 84 60 84 C86 84 102 90 102 104 V120 Z" fill="#15151a"/>
+    <path d="M60 84 L48 120 H72 Z" fill="#f2f2f4"/>
+    <path d="M60 86 l-14 6 6 10 8 -6 8 6 6 -10 z" fill="#0e0e11"/>
+    <!-- red tie -->
+    <path d="M60 92 l-5 5 5 20 5 -20 z" fill="#c8102e"/>
+    <!-- neck -->
+    <rect x="52" y="72" width="16" height="18" rx="6" fill="#c8956b"/>
+    <!-- head -->
+    <ellipse cx="60" cy="52" rx="24" ry="26" fill="#e0ab84"/>
+    <!-- ears -->
+    <circle cx="36" cy="53" r="5" fill="#d69b74"/><circle cx="84" cy="53" r="5" fill="#d69b74"/>
+    <!-- hair -->
+    <path d="M36 46 C36 28 52 24 60 24 C68 24 84 28 84 46 C84 40 74 34 60 34 C46 34 36 40 36 46 Z" fill="#3a2a1c"/>
+    <path d="M37 48 C40 36 52 33 60 33 C56 40 46 42 42 52 Z" fill="#4a3626"/>
+    <!-- eyebrows -->
+    <rect x="45" y="47" width="12" height="3" rx="1.5" fill="#3a2a1c"/>
+    <rect x="63" y="47" width="12" height="3" rx="1.5" fill="#3a2a1c"/>
+    <!-- glasses -->
+    <g fill="none" stroke="#111" stroke-width="2.2">
+      <rect x="43" y="50" width="15" height="12" rx="3"/>
+      <rect x="62" y="50" width="15" height="12" rx="3"/>
+      <line x1="58" y1="55" x2="62" y2="55"/>
+    </g>
+    <!-- eyes -->
+    <circle cx="50.5" cy="56" r="2" fill="#222"/><circle cx="69.5" cy="56" r="2" fill="#222"/>
+    <!-- nose -->
+    <path d="M60 57 l-2 8 h4 z" fill="#c8956b"/>
+    <!-- mouth -->
+    <path d="M52 70 Q60 74 68 70" fill="none" stroke="#9a5a44" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <circle cx="60" cy="60" r="59" fill="none" stroke="#8a0f22" stroke-width="2"/>
+</svg>

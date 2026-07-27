@@ -1,0 +1,879 @@
+/* ===== League History app — vanilla JS SPA ===== */
+const L = window.LEAGUE;
+const M = L.managers;                       // uid -> manager record
+const YEARS = L.years.slice();
+const LB = L.leaderboard;                    // sorted
+const uidName = uid => (M[uid] ? M[uid].display : (uid || "?"));
+const app = document.getElementById("app");
+const esc = s => (s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* order managers by titles then win% (leaderboard order) */
+const ORDER = LB.map(e => e.userId);
+function fin_for(uid, y){                    // final rank for a manager in a year
+  const s = L.seasons[y]; if(!s) return null;
+  const t = s.teams.find(t => t.userId === uid); return t ? t : null;
+}
+
+/* logo html with graceful fallback to initials box */
+function logo(url, name, size=32, cls=""){
+  const s = `width:${size}px;height:${size}px`;
+  if(url) return `<img class="avatar ${cls}" style="${s}" src="${esc(url)}" alt="" onerror="this.replaceWith(mkInit('${esc((name||'?').slice(0,2))}',${size},'${cls}'))">`;
+  return initBox(name, size, cls);
+}
+function initBox(name, size, cls){
+  const s = `width:${size}px;height:${size}px;font-size:${Math.round(size*0.4)}px`;
+  const init = (name||"?").replace(/[^A-Za-z0-9]/g,"").slice(0,2).toUpperCase() || "?";
+  const hue = ([...(name||"?")].reduce((a,c)=>a+c.charCodeAt(0),0)*37)%360;
+  return `<div class="avatar ${cls}" style="${s};display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a0d12;background:hsl(${hue} 55% 62%)">${init}</div>`;
+}
+window.mkInit = (init,size,cls)=>{ const d=document.createElement("div"); d.outerHTML=initBox(init,size,cls);
+  const t=document.createElement("template"); t.innerHTML=initBox(init,size,cls); return t.content.firstChild; };
+
+const rankBadge = (r, n) => `<span class="rankbadge ${r===1?'g1':r===2?'g2':r===3?'g3':(r===n?'last':'')}">${r}</span>`;
+const recStr = e => `${e.wins}-${e.losses}${e.draws?('-'+e.draws):''}`;
+/* playoff/final marker: ⚔️ for any playoff game, 🏆 only for the Super Bowl */
+const pmark = kind => kind==='final' ? ' 🏆' : (kind==='playoff' ? ' ⚔️' : '');
+const fullName = uid => (LB.find(x=>x.userId===uid)?.full) || uidName(uid);
+const shortLbl = uid => (LB.find(x=>x.userId===uid)?.short) || uidName(uid).split(" ").slice(-1)[0];
+const winsOf = uid => (LB.find(x=>x.userId===uid)?.wins) || 0;
+const isCurrent = uid => (LB.find(x=>x.userId===uid)?.yearsList||[]).includes(2025);
+/* H2H order: the 12 current (2025) owners first, then everyone else — each group by total wins */
+const H2H_ORDER = LB.map(e=>e.userId).sort((a,b)=>{
+  const ca=isCurrent(a), cb=isCurrent(b);
+  if(ca!==cb) return ca? -1 : 1;
+  return winsOf(b)-winsOf(a);
+});
+
+/* ============ NAV ============ */
+const TABS = [
+  ["#/","Hall of Fame"],["#/leaderboard","Leaderboard"],["#/managers","Managers"],
+  ["#/h2h","Head-to-Head"],["#/seasons","Seasons"],["#/records","Records"],
+  ["#/drafts","Drafts"],["#/trades","Trades"],["#/mistakes","Mistakes"],["#/charts","Charts"],
+];
+function renderNav(active){
+  const navEl=document.getElementById("nav");
+  const prev=navEl.querySelector('.nav-scroll');
+  const keepLeft=prev?prev.scrollLeft:0;   // preserve the tab strip's scroll position
+  navEl.innerHTML =
+    `<div class="nav-inner">
+       <div class="brand" onclick="location.hash='#/'"><img src="logo.png" alt="ASFM" onerror="this.onerror=null;this.src='logo.svg'">${esc(L.leagueName)} · History</div>
+       <div class="nav-spacer"></div>
+       <nav class="nav-scroll">${TABS.map(([h,t])=>`<a class="tab ${active===h?'active':''}" href="${h}">${t}</a>`).join("")}</nav>
+     </div>`;
+  const sc=navEl.querySelector('.nav-scroll');
+  if(sc) sc.scrollLeft=keepLeft;
+}
+
+/* ============ HOME / HALL OF FAME ============ */
+function home(){
+  const champs = YEARS.map(y => ({y, ...L.seasons[y].champion}));
+  const reign = champs[champs.length-1];
+  const titleCount = {};
+  champs.forEach(c => titleCount[c.userId]=(titleCount[c.userId]||0)+1);
+  const totalGames = LB.reduce((a,e)=>a+e.wins+e.losses+e.draws,0);
+  const totalPts = LB.reduce((a,e)=>a+e.pf,0);
+
+  return `
+  <div class="hero">
+    <div class="yr">${reign.y}</div>
+    ${logo(reign.logo, reign.teamName, 120).replace('class="avatar','class="avatar big"').replace('width:120px;height:120px','')}
+    <div style="flex:1;min-width:240px">
+      <div class="crown">🏆 Reigning Champion · ${reign.y}</div>
+      <div class="champ-name">${esc(reign.manager)}</div>
+      <div class="champ-team">${esc(reign.teamName)} · ${recStr(reign)} in the regular season</div>
+      <div class="chips" style="margin-top:14px">
+        <span class="pill gold">${titleCount[reign.userId]}× champion</span>
+        <span class="pill">${YEARS.length} seasons of history</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="n">${YEARS.length}</div><div class="l">Seasons</div></div>
+    <div class="stat"><div class="n">${LB.length}</div><div class="l">Managers</div></div>
+    <div class="stat"><div class="n">${totalGames.toLocaleString()}</div><div class="l">Games played</div></div>
+    <div class="stat"><div class="n">${Math.round(totalPts).toLocaleString()}</div><div class="l">Total points</div></div>
+  </div>
+
+  <div class="section-t">The Trophy Case</div>
+  <div class="trophy-grid">
+    ${champs.slice().reverse().map(c=>`
+      <div class="trophy" onclick="location.hash='#/season/${c.y}'">
+        <div class="ty">${c.y}</div>
+        <div class="tro">🏆</div>
+        ${logo(c.logo, c.teamName, 56)}
+        <div class="tn">${esc(c.manager)}</div>
+        <div class="tt">${esc(c.teamName)}</div>
+        <div class="rec">${c.pf==null?'Champion · limited data':`${recStr(c)} · ${c.pf.toFixed(0)} PF`}</div>
+      </div>`).join("")}
+  </div>
+
+  <div class="section-t">All-Time Titles</div>
+  ${titlesBar()}
+  `;
+}
+
+function titlesBar(){
+  const rows = L.charts.titlesByManager;
+  return `<div class="panel" style="padding:4px 0">
+    ${rows.map((r,i)=>`<div style="display:flex;align-items:center;gap:14px;padding:11px 18px;${i<rows.length-1?'border-bottom:1px solid var(--line)':''}">
+       <span style="width:130px;font-weight:800;font-size:15px">${esc(r.name)}</span>
+       <span style="font-size:26px;letter-spacing:3px;line-height:1">${'🏆'.repeat(r.titles)}</span>
+       <span style="margin-left:auto;color:var(--muted);font-weight:700">${r.titles}</span>
+     </div>`).join("")}
+  </div>`;
+}
+
+/* ============ LEADERBOARD ============ */
+let lbSort = {key:"rec", dir:-1};   // default: sort by W-L (wins) descending
+const LB_COLS = [
+  ["name","Manager",false],["rec","W-L",true],["winPct","Win%",true],["seasons","Szn",true],
+  ["titles","🏆",true],["runnerUps","2nd",true],["thirds","3rd",true],["lasts","Last",true],
+  ["playoffApps","Playoffs",true],["pf","PF",true],["pa","PA",true],["diff","Diff",true],
+  ["bestFinish","Best",true],["avgFinish","Avg Fin",true],
+];
+function leaderboard(){
+  const rows = LB.slice().sort((a,b)=>{
+    const k=lbSort.key;
+    let av,bv;
+    if(k==="rec"){av=a.wins;bv=b.wins;}
+    else {av=a[k];bv=b[k];}
+    if(k==="name") return lbSort.dir*(a.name>b.name?1:-1);
+    return lbSort.dir*((av??-1)-(bv??-1));
+  });
+  return `<h1 class="page">All-Time Leaderboard</h1>
+    <p class="sub">Every manager across ${YEARS[0]}–${YEARS[YEARS.length-1]}. Click a header to sort, a name to open their profile.</p>
+    <div class="tbl-wrap"><table><thead><tr>
+      <th>#</th>
+      ${LB_COLS.map(([k,l,num])=>`<th class="sortable ${num?'num':''}" onclick="setLbSort('${k}')">${l}${lbSort.key===k?` <span class="arr">${lbSort.dir<0?'▼':'▲'}</span>`:''}</th>`).join("")}
+    </tr></thead><tbody>
+    ${rows.map((e,i)=>`<tr>
+      <td class="mono" style="color:var(--muted2)">${i+1}</td>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${e.userId}'">
+        ${logo(e.logo,e.name,30)}<div><div class="tn">${esc(e.name)}</div><div class="mn">${e.coOwner?('&amp; '+esc(e.coOwner)):''}</div></div></div></td>
+      <td class="num">${recStr(e)}</td>
+      <td class="num">${(e.winPct*100).toFixed(1)}</td>
+      <td class="num">${e.seasons}</td>
+      <td class="num">${e.titles||''}</td>
+      <td class="num">${e.runnerUps||''}</td>
+      <td class="num">${e.thirds||''}</td>
+      <td class="num" style="color:${e.lasts?'var(--red)':'inherit'}">${e.lasts||''}</td>
+      <td class="num">${e.playoffApps}</td>
+      <td class="num">${e.pf.toFixed(0)}</td>
+      <td class="num">${e.pa.toFixed(0)}</td>
+      <td class="num" style="color:${e.diff>=0?'var(--green)':'var(--red)'}">${e.diff>=0?'+':''}${e.diff.toFixed(0)}</td>
+      <td class="num">${e.bestFinish??''}</td>
+      <td class="num">${e.avgFinish??''}</td>
+    </tr>`).join("")}
+    </tbody></table></div>
+    ${finishHeat()}`;
+}
+window.setLbSort = k => { if(lbSort.key===k) lbSort.dir*=-1; else lbSort={key:k,dir:k==='name'?1:-1}; render({keepScroll:true}); };
+
+/* ============ MANAGERS GRID ============ */
+function managers(){
+  const ordered = LB.slice().sort((a,b)=>(b.titles-a.titles)||(b.wins-a.wins));
+  return `<h1 class="page">Managers</h1><p class="sub">${LB.length} people have played in this league, ordered by titles then total wins. Tap anyone for their full history.</p>
+    <div class="grid-cards">
+    ${ordered.map(e=>`<div class="mcard" onclick="location.hash='#/manager/${e.userId}'">
+       ${logo(e.logo,e.name,50)}
+       <div><div class="mn">${esc(e.name)}</div>
+         <div class="ms">${e.seasons} seasons · ${recStr(e)}</div>
+         ${e.titles?`<div class="mt">${'🏆'.repeat(e.titles)} ${e.titles} title${e.titles>1?'s':''}</div>`:''}
+       </div></div>`).join("")}
+    </div>`;
+}
+
+/* ============ MANAGER PROFILE ============ */
+function manager(uid){
+  const e = LB.find(x=>x.userId===uid); const rec = M[uid];
+  if(!e) return `<p>Unknown manager.</p>`;
+  const seasons = (rec.years||[]).slice().sort();
+  // opponents (h2h)
+  const opps = [];
+  ORDER.forEach(o=>{ if(o===uid) return; const d=L.h2h[`${uid}|${o}`]; if(d&&(d.w+d.l)>0) opps.push({o,...d}); });
+  opps.sort((a,b)=>(b.w+b.l)-(a.w+a.l));
+  const co = (rec.coManagers||[]).filter(Boolean);
+  return `
+  <div class="back" onclick="location.hash='#/managers'">← All managers</div>
+  <div class="prof-head">
+    ${logo(e.logo,e.name,88)}
+    <div style="flex:1">
+      <div class="nm">${esc(e.name)}</div>
+      <div class="meta">${e.seasons} seasons · ${seasons[0]}–${seasons[seasons.length-1]}${co.length?` · co-managers: ${esc(co.join(", "))}`:''}</div>
+      <div class="chips">
+        ${e.titles?`<span class="pill gold">${'🏆'.repeat(e.titles)} ${e.titles}× champion</span>`:''}
+        ${e.runnerUps?`<span class="pill">🥈 ${e.runnerUps}× runner-up</span>`:''}
+        <span class="pill">${recStr(e)} (${(e.winPct*100).toFixed(1)}%)</span>
+        <span class="pill">${e.playoffApps} playoff apps</span>
+        <span class="pill">Best finish: ${e.bestFinish}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="n">${e.pf.toFixed(0)}</div><div class="l">Points for</div></div>
+    <div class="stat"><div class="n">${e.pa.toFixed(0)}</div><div class="l">Points against</div></div>
+    <div class="stat"><div class="n">${e.avgFinish}</div><div class="l">Avg finish</div></div>
+    <div class="stat"><div class="n">${e.lasts}</div><div class="l">Last-place finishes</div></div>
+  </div>
+
+  <div class="section-t">Season by Season</div>
+  <div class="timeline">
+    ${seasons.map(y=>{ const t=fin_for(uid,y); const tm=rec.teams[y]||{};
+      const col = t?.rank===1?'var(--gold)':(t&&t.rank<=4?'var(--green)':(t&&t.rank===L.seasons[y].teams.length?'var(--red)':'var(--muted)'));
+      return `<div class="tl-card" onclick="location.hash='#/season/${y}'" style="cursor:pointer">
+        ${logo(tm.logo,tm.teamName,42)}
+        <div><div class="y">${y}${t&&t.rank===1?' 🏆':''}</div>
+          <div class="t">${esc(tm.teamName||'')}</div>
+          <div class="fin" style="color:${col}">${t?(t.wins==null?`#${t.rank}`:`#${t.rank} · ${recStr(t)}`):'—'}</div>
+        </div></div>`;}).join("")}
+  </div>
+
+  <div class="section-t">Head-to-Head Rivalries</div>
+  <div class="tbl-wrap"><table><thead><tr><th>Opponent</th><th class="num">Record</th><th class="num">Win%</th><th class="num">Avg PF</th><th class="num">Avg PA</th></tr></thead><tbody>
+    ${opps.map(r=>{const g=r.w+r.l;return `<tr>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${r.o}'">${logo(LB.find(x=>x.userId===r.o)?.logo,uidName(r.o),26)}<span class="tn">${esc(uidName(r.o))}</span></div></td>
+      <td class="num">${r.w}-${r.l}</td>
+      <td class="num" style="color:${r.w>r.l?'var(--green)':(r.w<r.l?'var(--red)':'inherit')}">${g?(100*r.w/g).toFixed(0):0}%</td>
+      <td class="num">${(r.pf/g).toFixed(1)}</td>
+      <td class="num">${(r.pa/g).toFixed(1)}</td>
+      <td><span class="link" onclick="showSeries('${uid}','${r.o}')">games ›</span></td>
+    </tr>`;}).join("")}
+  </tbody></table></div>`;
+}
+
+/* ============ HEAD-TO-HEAD MATRIX ============ */
+function h2h(){
+  const ids = H2H_ORDER;   // 12 current owners first, then others by wins
+  const head = ids.map(o=>`<th title="${esc(uidName(o))}">${esc(shortLbl(o))}</th>`).join("");
+  const rows = ids.map(a=>{
+    const cells = ids.map(b=>{
+      if(a===b) return `<td class="self">—</td>`;
+      const d=L.h2h[`${a}|${b}`];
+      if(!d||(d.w+d.l)===0) return `<td></td>`;
+      const g=d.w+d.l, wp=d.w/g;
+      const bg = wp>0.5?`rgba(63,174,111,${0.12+0.5*(wp-0.5)})`:wp<0.5?`rgba(200,16,46,${0.12+0.5*(0.5-wp)})`:'transparent';
+      return `<td><div class="cell" style="background:${bg}" onclick="showSeries('${a}','${b}')">${d.w}-${d.l}</div></td>`;
+    }).join("");
+    return `<tr><th title="${esc(uidName(a))}">${esc(uidName(a))}</th>${cells}</tr>`;
+  }).join("");
+  return `<h1 class="page">Head-to-Head Grid</h1>
+    <p class="sub">All-time records, regular season + playoffs. The 12 current (2025) owners are listed first, then everyone else by total wins. Read across each row: that manager's record <b>vs</b> each opponent. Green = winning record. Click any cell for the full series.</p>
+    <div class="matrix-wrap"><table class="matrix"><thead><tr><th style="left:0;z-index:4">vs →</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${whoOwnsWho()}`;
+}
+
+/* ---- Who Owns Who? (current owners only) ---- */
+let wowView = "total";
+window.setWow = v => { wowView = v; render({keepScroll:true}); };
+function whoOwnsWho(){
+  const MIN = 5;   // minimum games for a rivalry to count
+  const EXCLUDE = new Set(["10378943","5739695","9739759","11730593","12452510","12483146"]); // Bustindui, Iker, Sebastian, Xavi, Juan Carlos, Rafael (inactive)
+  const ALWAYS = new Set(["35264419|9017621"]); // Guardado owning Rodrigo — kept because it's funny
+  const current = H2H_ORDER.filter(isCurrent);
+  // all qualifying (owner in current) pairings — inactive opponents excluded
+  let pairs = [];
+  current.forEach(a=>H2H_ORDER.forEach(b=>{
+    if(a===b || EXCLUDE.has(b)) return;
+    const d=L.h2h[`${a}|${b}`]; if(!d) return;
+    const g=d.w+d.l; if(g<MIN && !ALWAYS.has(`${a}|${b}`)) return;
+    pairs.push({a, b, w:d.w, l:d.l, g, wp:d.w/g, pf:d.pf/g, pa:d.pa/g});
+  }));
+  let rows;
+  const FAV = new Set(["12483028|27058254"]);   // tie-break nudge: Pachi owns Hector ranks above equal 9-4 ties
+  const fav = p => FAV.has(`${p.a}|${p.b}`) ? 1 : 0;
+  if(wowView==="total"){
+    rows = pairs.slice().sort((x,y)=>(y.wp-x.wp)||(y.g-x.g)||(fav(y)-fav(x))||((y.pf-y.pa)-(x.pf-x.pa))).slice(0,10);
+  } else {
+    // best single matchup per current owner (by win%)
+    const best={};
+    pairs.forEach(p=>{ if(!best[p.a] || p.wp>best[p.a].wp || (p.wp===best[p.a].wp && p.g>best[p.a].g)) best[p.a]=p; });
+    rows = Object.values(best).sort((x,y)=>(y.wp-x.wp)||(y.g-x.g));
+  }
+  const row = (p,i)=>`<tr>
+    <td class="mono" style="color:var(--muted2)">${i+1}</td>
+    <td><div class="team-cell" onclick="location.hash='#/manager/${p.a}'">${logo(LB.find(x=>x.userId===p.a)?.logo,uidName(p.a),26)}<span class="tn">${esc(uidName(p.a))}</span></div></td>
+    <td style="color:var(--muted)">owns</td>
+    <td><div class="team-cell" onclick="location.hash='#/manager/${p.b}'">${logo(LB.find(x=>x.userId===p.b)?.logo,uidName(p.b),26)}<span class="tn">${esc(uidName(p.b))}</span></div></td>
+    <td class="num">${p.w}-${p.l}</td>
+    <td class="num" style="color:var(--green);font-weight:800">${(p.wp*100).toFixed(0)}%</td>
+    <td class="num">${p.pf.toFixed(1)}–${p.pa.toFixed(1)}</td>
+    <td><span class="link" onclick="showSeries('${p.a}','${p.b}')">games ›</span></td>
+  </tr>`;
+  return `<div class="section-t" style="margin-top:34px">Who Owns Who?</div>
+    <p class="sub" style="margin-top:-4px">Most dominant matchups among the 12 current owners, ranked by win% (minimum ${MIN} games — with one under-the-limit exception for Guardado's perfect record over Rodrigo). Inactive past owners excluded.</p>
+    <div class="toolbar">
+      <button class="btn ${wowView==='total'?'active':''}" onclick="setWow('total')">Total Ownership</button>
+      <button class="btn ${wowView==='byManager'?'active':''}" onclick="setWow('byManager')">By Manager</button>
+    </div>
+    <div class="tbl-wrap"><table><thead><tr>
+      <th>#</th><th>Owner</th><th></th><th>Victim</th><th class="num">Record</th><th class="num">Win %</th><th class="num">Avg PF–PA</th><th></th>
+    </tr></thead><tbody>${rows.map(row).join("")}</tbody></table></div>`;
+}
+
+/* series modal */
+window.showSeries = (a,b)=>{
+  const d = L.h2h[`${a}|${b}`]; if(!d) return;
+  const g=d.w+d.l;
+  const body = `
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">
+      ${logo(LB.find(x=>x.userId===a)?.logo,uidName(a),44)}
+      <div style="flex:1"><div class="serif" style="font-weight:700;font-size:19px">${esc(fullName(a))} vs ${esc(fullName(b))}</div>
+        <div style="color:var(--muted)">${d.w}-${d.l} all-time · ${g?(100*d.w/g).toFixed(0):0}% · avg ${(d.pf/g).toFixed(1)}–${(d.pa/g).toFixed(1)}</div></div>
+      ${logo(LB.find(x=>x.userId===b)?.logo,uidName(b),44)}
+    </div>
+    <div class="tbl-wrap" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Year</th><th>Wk</th><th class="num">${esc(fullName(a).split(' ').slice(-1)[0])}</th><th class="num">${esc(fullName(b).split(' ').slice(-1)[0])}</th><th>Result</th></tr></thead><tbody>
+    ${d.games.map(gm=>`<tr>
+      <td><span class="link" onclick="closeModal();location.hash='#/season/${gm.year}'">${gm.year}</span></td>
+      <td>${gm.week||''}${pmark(gm.kind)}</td>
+      <td class="num">${gm.pf.toFixed(1)}</td><td class="num">${gm.pa.toFixed(1)}</td>
+      <td style="font-weight:800;color:${gm.result==='W'?'var(--green)':gm.result==='L'?'var(--red)':'var(--muted)'}">${gm.result}</td>
+    </tr>`).join("")}
+    </tbody></table></div>`;
+  openModal(body);
+};
+
+/* ============ SEASONS ============ */
+function seasons(){
+  return `<h1 class="page">Seasons</h1><p class="sub">Standings, playoff brackets, week-by-week results and drafts for all ${YEARS.length} seasons.</p>
+    <div class="season-grid">
+    ${YEARS.slice().reverse().map(y=>{const c=L.seasons[y].champion;return `
+      <div class="season-card" onclick="location.hash='#/season/${y}'">
+        <div class="sc-year">${y}</div>
+        <div class="sc-champ">
+          ${logo(c.logo,c.teamName,44)}
+          <div class="sc-info"><div class="sc-lbl">🏆 Champion</div><div class="sc-name">${esc(c.manager)}</div><div class="sc-team">${esc(c.teamName)}</div></div>
+        </div>
+      </div>`;}).join("")}
+    </div>`;
+}
+
+function season(y){
+  const s = L.seasons[y]; if(!s) return `<p>No data for ${y}.</p>`;
+  const n = s.teams.length;
+  const idx = YEARS.indexOf(+y);
+  const prev = idx>0?YEARS[idx-1]:null, next = idx<YEARS.length-1?YEARS[idx+1]:null;
+  const nav = `${prev?`<span class="btn" onclick="location.hash='#/season/${prev}'">← ${prev}</span>`:''}
+    ${next?`<span class="btn" onclick="location.hash='#/season/${next}'">${next} →</span>`:''}`;
+  if(s.partial){
+    return `<div class="back" onclick="location.hash='#/seasons'">← All seasons</div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px">
+        <h1 class="page" style="margin:0">${y} Season</h1><div style="flex:1"></div>${nav}</div>
+      <div class="panel" style="padding:22px">
+        <p class="sub" style="margin:0 0 18px">Detailed data for this season wasn't available from NFL.com. Champion and runner-up were provided from league memory.</p>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div class="hero" style="flex:1;min-width:260px;margin:0;padding:22px">
+            <div style="text-align:center;width:100%">
+              <div class="crown">🏆 Champion</div>
+              <div style="display:flex;justify-content:center;margin:10px 0">${logo(s.champion.logo,s.champion.teamName,72)}</div>
+              <div style="font-size:22px;font-weight:900">${esc(s.champion.manager)}</div>
+              <div style="color:var(--muted)">${esc(s.champion.teamName)}</div>
+            </div>
+          </div>
+          ${s.runnerUp?`<div class="panel" style="flex:1;min-width:260px;padding:22px;text-align:center">
+              <div class="section-t" style="margin:0 0 10px;justify-content:center">🥈 Runner-up</div>
+              <div style="display:flex;justify-content:center;margin:10px 0">${logo(s.runnerUp.logo,s.runnerUp.teamName,60)}</div>
+              <div style="font-size:19px;font-weight:800">${esc(s.runnerUp.manager)}</div>
+              <div style="color:var(--muted)">${esc(s.runnerUp.teamName)}</div>
+            </div>`:''}
+        </div>
+      </div>`;
+  }
+  if(brkYear !== String(y)){ brkView = "Championship"; brkYear = String(y); }
+  if(standYear !== String(y)){ standView = "final"; standYear = String(y); }
+  const pod = (t,place,cls,medal)=> t?`<div class="pod ${cls}">
+      ${logo(t.logo,t.teamName,46)}
+      <div class="pod-name">${esc(t.manager)}</div>
+      <div class="pod-team">${esc(t.teamName)}</div>
+      <div class="pod-block"><span class="pod-place">${medal}</span></div>
+    </div>`:'';
+  return `
+  <div class="back" onclick="location.hash='#/seasons'">← All seasons</div>
+  <div class="season-banner">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="yr-big serif">${y}</div>
+      <div style="display:flex;gap:6px">
+        ${prev?`<span class="btn" onclick="location.hash='#/season/${prev}'">← ${prev}</span>`:''}
+        ${next?`<span class="btn" onclick="location.hash='#/season/${next}'">${next} →</span>`:''}
+      </div>
+    </div>
+    <div style="flex:1;min-width:280px">
+      <div class="podium">
+        ${pod(s.runnerUp,'2nd','p2','2ND')}
+        ${pod(s.champion,'1st','p1','1ST')}
+        ${pod(s.teams[2],'3rd','p3','3RD')}
+      </div>
+      <div class="chips" style="justify-content:center;margin-top:14px">
+        <span class="pill red">🔻 Last place: ${esc(s.lastPlace.manager)}</span>
+        <span class="link" onclick="location.hash='#/draft/${y}'">Draft board ›</span>
+        <span class="link" onclick="location.hash='#/drafts';setSteal('${y}')">Draft steals ›</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-t">Standings</div>
+  <div class="brk-toggle">
+    <button class="${standView==='final'?'active':''}" onclick="setStand('final')">Final Standings</button>
+    <button class="${standView==='regular'?'active':''}" onclick="setStand('regular')">Regular Season</button>
+  </div>
+  ${standings(y)}
+
+  <div class="section-t">Playoffs</div>
+  <div class="brk-toggle">
+    <button class="${brkView==='Championship'?'active':''}" onclick="setBrk('Championship')">Championship</button>
+    <button class="${brkView==='Consolation'?'active':''}" onclick="setBrk('Consolation')">Consolation</button>
+  </div>
+  ${bracket(y)}
+
+  ${weekly(y)}
+
+  ${s.recap?`<div class="section-t">Season Recap</div>
+    <div class="recap">
+      <img class="byline" src="schefter.svg" alt="Adam Schefter">
+      <div class="rc-body">
+        <div class="rc-by">Adam Schefter <span>· Senior Fantasy Insider</span></div>
+        <div class="rc-txt">${esc(s.recap)}</div>
+      </div>
+    </div>`:''}
+  `;
+}
+
+/* Final vs Regular-Season standings toggle */
+let standView = "final", standYear = null;
+window.setStand = v => { standView = v; render({keepScroll:true}); };
+function standings(y){
+  const s = L.seasons[y]; const n = s.teams.length;
+  const cell = t => `<td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,30)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)}</div></div></div></td>`;
+  if(standView==='regular'){
+    const teams = s.teams.slice().sort((a,b)=>(a.regRank||99)-(b.regRank||99));
+    return `<p class="sub" style="margin-top:-4px">Where teams finished the regular season, before the playoffs.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Seed</th><th>Team</th><th class="num">W-L</th><th class="num">PF</th><th class="num">PA</th><th class="num">Final</th></tr></thead><tbody>
+      ${teams.map(t=>`<tr><td>${rankBadge(t.regRank||0,n)}</td>${cell(t)}
+        <td class="num">${recStr(t)}</td><td class="num">${t.pf.toFixed(1)}</td><td class="num">${t.pa.toFixed(1)}</td>
+        <td class="num" style="color:var(--muted)">#${t.rank}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+  return `<p class="sub" style="margin-top:-4px">Final placement after the playoffs.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Finish</th><th>Team</th><th class="num">Reg. W-L</th><th class="num">PF</th><th class="num">PA</th><th class="num">Reg. seed</th></tr></thead><tbody>
+    ${s.teams.map(t=>`<tr><td>${rankBadge(t.rank,n)}</td>${cell(t)}
+      <td class="num">${recStr(t)}</td><td class="num">${t.pf.toFixed(1)}</td><td class="num">${t.pa.toFixed(1)}</td>
+      <td class="num" style="color:var(--muted)">${t.regRank??''}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+/* real, connected playoff bracket with championship / consolation toggle */
+let brkView = "Championship", brkYear = null;
+window.setBrk = v => { brkView = v; render({keepScroll:true}); };
+function bracket(y){
+  const all = (L.brackets[y]||[]).filter(g=>g.bracket===brkView && g.t1 && g.t2 && g.p1!=null);
+  if(!all.length) return `<p class="sub">No ${brkView.toLowerCase()} bracket data recorded for ${y}.</p>`;
+  const won = (g,t)=> g.winnerUid ? g.winnerUid===t.userId : false;
+  const side = (t,p,seed,win)=>`<div class="side ${win?'win':''}">
+     <span class="seed">${seed?('#'+seed):''}</span>${logo(t.logo,t.teamName,22)}
+     <span class="gnm">${esc(t.manager)}</span><span class="gp">${p!=null?p.toFixed(1):''}</span></div>`;
+  const isFinal = g => g.roundLabel==='Fantasy Super Bowl' || g.roundLabel==='Championship';
+  const gameHtml = g=>`<div class="game ${isFinal(g)?'champ':''}">
+     ${side(g.t1,g.p1,g.s1,won(g,g.t1))}${side(g.t2,g.p2,g.s2,won(g,g.t2))}</div>`;
+  const col = (label,games,i,n)=>`<div class="round-col ${i<n-1?'has-conn':''} ${i>0?'recv':''}">
+     <div class="rlbl">${esc(label)}</div>${games.map(gameHtml).join("")}</div>`;
+
+  if(brkView==='Championship'){
+    // final game is labelled "Fantasy Super Bowl" (recent years) or "Championship" (older years)
+    const colDefs=[
+      {l:'Quarterfinal', m:g=>g.roundLabel==='Quarterfinal'},
+      {l:'Semifinal',    m:g=>g.roundLabel==='Semifinal'},
+      {l:'Championship', m:isFinal},
+    ];
+    const cols=colDefs.map(c=>({l:c.l, games:all.filter(c.m)})).filter(c=>c.games.length);
+    const tree=`<div class="bracket">${cols.map((c,i)=>col(c.l,c.games,i,cols.length)).join("")}</div>`;
+    const place=all.filter(g=>/Place Game/.test(g.roundLabel||"")).sort((a,b)=>parseInt(a.roundLabel)-parseInt(b.roundLabel));
+    const placeHtml = place.length?`<div class="section-t" style="margin-top:22px">Placement Games</div>
+      <div class="placement">${place.map(g=>`<div class="place-card"><div class="ph">${esc(g.roundLabel)}</div>${gameHtml(g)}</div>`).join("")}</div>`:'';
+    return tree+placeHtml;
+  }
+  // consolation: columns by round number
+  const byR={}; all.forEach(g=>{(byR[g.round]=byR[g.round]||[]).push(g);});
+  const rs=Object.keys(byR).map(Number).sort((a,b)=>a-b);
+  return `<div class="bracket">${rs.map((r,i)=>col(byR[r][0].roundLabel||('Round '+r), byR[r], i, rs.length)).join("")}</div>`;
+}
+
+/* week-by-week regular-season matchups */
+let weekSel = null, weekYear = null;
+window.setWeek = w => { weekSel = w; render({keepScroll:true}); const el=document.getElementById('weekly'); if(el&&el.scrollIntoView) el.scrollIntoView({block:'start'}); };
+function weekly(y){
+  const wk = (L.seasons[y]||{}).weeks || {};
+  const weeks = Object.keys(wk).map(Number).sort((a,b)=>a-b);
+  if(!weeks.length) return "";
+  if(weekYear !== String(y)){ weekSel = weeks[0]; weekYear = String(y); }
+  if(!weeks.includes(weekSel)) weekSel = weeks[0];
+  const games = wk[weekSel] || [];
+  const side = (t,p,win)=>`<div class="wg-side ${win?'win':''}">${logo(t.logo,t.teamName,26)}
+     <span class="wg-n">${esc(t.manager)} <span class="wg-t">${esc(t.teamName)}</span></span>
+     <span class="wg-p">${p!=null?p.toFixed(1):''}</span></div>`;
+  return `<div class="section-t" id="weekly">Week-by-Week</div>
+    <div class="week-tabs">${weeks.map(w=>`<button class="${w===weekSel?'active':''}" onclick="setWeek(${w})">${w}</button>`).join("")}</div>
+    <div class="week-games">
+      ${games.map(g=>{const w1=g.p1>=g.p2;return `<div class="wk-game">${side(g.t1,g.p1,w1)}${side(g.t2,g.p2,!w1&&g.p2>g.p1)}</div>`;}).join("")}
+    </div>`;
+}
+
+/* ============ RECORDS ============ */
+function records(){
+  const R = L.records;
+  const gcard=(title,ic,items)=>`<div class="panel rec-card"><h3><span class="ic">${ic}</span>${title}</h3><div class="rec-list">${items}</div></div>`;
+  const teamLine = (t)=>`${logo(t.logo,t.teamName,30)}<div class="ri-main"><div class="ri-t">${esc(t.manager)}</div><div class="ri-s">${esc(t.teamName)}</div></div>`;
+  const wkItems = (arr)=>arr.map((r,i)=>`<div class="rec-item"><div class="idx">${i+1}</div>${teamLine(r.team)}
+     <div class="ri-v">${r.pts.toFixed(1)}<br><small>${r.year} wk${r.week||'?'}${pmark(r.kind)}</small></div></div>`).join("");
+  const gameItems = (arr,val)=>arr.map((g,i)=>`<div class="rec-item"><div class="idx">${i+1}</div>
+     ${logo(g.winnerT.logo,g.winnerT.teamName,30)}
+     <div class="ri-main"><div class="ri-t">${esc(g.winnerT.manager)} def. ${esc(g.loserT.manager)}</div>
+       <div class="ri-s">${g.wScore.toFixed(1)}–${g.lScore.toFixed(1)} · ${g.year} wk${g.week||'?'}${pmark(g.kind)}</div></div>
+     <div class="ri-v">${val(g)}</div></div>`).join("");
+  const playerItems = (arr)=>arr.map((p,i)=>`<div class="rec-item"><div class="idx">${i+1}</div>
+     ${logo(p.team.logo,p.team.teamName,30)}
+     <div class="ri-main"><div class="ri-t">${esc(p.player)} <span class="pos ${p.pos}">${esc(p.pos)}</span></div>
+       <div class="ri-s">${esc(p.team.manager)} · ${p.year} wk${p.week||'?'}</div></div>
+     <div class="ri-v">${p.pts.toFixed(1)}</div></div>`).join("");
+  const seasonItems = (arr,val)=>arr.map((s,i)=>`<div class="rec-item"><div class="idx">${i+1}</div>
+     ${logo(s.logo,s.teamName,30)}
+     <div class="ri-main"><div class="ri-t">${esc(s.manager)} <span class="ri-s">(${s.year})</span></div>
+       <div class="ri-s">${esc(s.teamName)} · ${s.wins}-${s.losses}</div></div>
+     <div class="ri-v">${val(s)}</div></div>`).join("");
+  return `<h1 class="page">The Record Book</h1><p class="sub">All-time extremes across ${YEARS[0]}–${YEARS[YEARS.length-1]} (regular season + playoffs).</p>
+    <div class="rec-grid">
+      ${gcard("Highest single week","🔥",wkItems(R.highestWeek))}
+      ${gcard("Best single-player games","⭐",playerItems(R.topPlayerGames))}
+      ${gcard("Best regular-season records","🏅",seasonItems(R.bestSeasonRec,s=>`${s.wins}-${s.losses} <span style="font-style:italic;font-weight:400;color:var(--muted);font-size:12px">${(s.winPct*100).toFixed(0)}%</span>`))}
+      ${gcard("Closest games","😰",gameItems(R.nailbiters,g=>`${g.margin.toFixed(2)}`))}
+      ${gcard("Highest-scoring seasons","📈",seasonItems(R.bestSeasonPF,s=>`${s.pf.toFixed(0)}<br><small>PF</small>`))}
+      ${gcard("Most points in a loss","💔",wkItems(R.mostInLoss))}
+      ${gcard("Lowest single week","🥶",wkItems(R.lowestWeek))}
+      ${gcard("Biggest blowouts","💥",gameItems(R.blowouts,g=>`+${g.margin.toFixed(1)}`))}
+      ${gcard("Highest-scoring games","🎢",gameItems(R.highestScoring,g=>`${g.total.toFixed(0)}<br><small>total</small>`))}
+    </div>`;
+}
+
+/* ============ DRAFT STEALS (rendered inside the Drafts page) ============ */
+let stealView = "all";
+function stealsSection(){
+  const rows = stealView==="all" ? L.steals.allTime : (L.steals.byYear[stealView]||[]);
+  const opts = `<option value="all"${stealView==='all'?' selected':''}>All-Time</option>` +
+    YEARS.slice().reverse().map(y=>`<option value="${y}"${stealView==String(y)?' selected':''}>${y}</option>`).join("");
+  return `<div class="section-t" id="steals">Draft Steals — Value Over Draft Expectation</div>
+    <p class="sub" style="margin-top:-4px">The best value picks in league history, ranked by <b>VODE</b>: a player's started points minus what his draft slot is <i>expected</i> to return.
+    The expectation is built from this league's own history — for any pick, we take the 25 players of the same position drafted closest to that slot across all seasons and average their started points. A late pick who scores far above that positional baseline is the biggest steal, so raw production and how late he was taken both count. Bench weeks don't count toward a player's total.</p>
+    <div class="toolbar"><span class="lbl">Show</span>
+      <select class="sel" onchange="setSteal(this.value)">${opts}</select></div>
+    <div class="tbl-wrap"><table><thead><tr>
+      <th>#</th><th>Player</th><th class="num">Drafted</th><th class="num">Finished</th><th class="num">Started Pts</th><th class="num">Exp. Pts</th><th class="num">VODE</th><th>Drafted by</th>${stealView==='all'?'<th class="num">Year</th>':''}
+    </tr></thead><tbody>
+    ${rows.map((s,i)=>`<tr>
+      <td class="mono" style="color:var(--muted2)">${i+1}</td>
+      <td><b>${esc(s.playerName)}</b> <span class="pos ${s.pos}">${esc(s.pos)}</span></td>
+      <td class="num">pick ${s.pick}</td>
+      <td class="num">#${s.prodRank}</td>
+      <td class="num">${s.pts.toFixed(0)}</td>
+      <td class="num" style="color:var(--muted)">${s.exp.toFixed(0)}</td>
+      <td class="num"><span class="steal-badge">+${s.vode.toFixed(0)}</span></td>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${team2uidFromLogo(s)}'">${logo(s.logo,s.manager,24)}<span class="tn">${esc(s.manager)}</span></div></td>
+      ${stealView==='all'?`<td class="num"><span class="link" onclick="location.hash='#/season/${s.year}'">${s.year}</span></td>`:''}
+    </tr>`).join("")}
+    </tbody></table></div>`;
+}
+window.setSteal = v => { stealView = v; render({keepScroll:true}); const el=document.getElementById('steals'); if(el&&el.scrollIntoView) el.scrollIntoView({block:'start'}); };
+// steals rows don't carry userId; resolve manager->uid for the profile link
+function team2uidFromLogo(s){ const e=LB.find(x=>x.name===s.manager); return e?e.userId:''; }
+
+/* ============ DRAFTS ============ */
+function drafts(){
+  return `<h1 class="page">Draft History</h1><p class="sub">Pick-by-pick boards for every season, plus the all-time biggest draft steals below.</p>
+    <div class="grid-cards">
+    ${YEARS.slice().reverse().map(y=>`<div class="mcard" onclick="location.hash='#/draft/${y}'" style="justify-content:center;text-align:center">
+      <div><div class="mn">${y}</div><div class="ms">${(L.draftBoards[y]||[]).length} picks</div></div></div>`).join("")}
+    </div>
+    ${stealsSection()}`;
+}
+function draft(y){
+  const board = L.draftBoards[y]||[];
+  const rounds = {}; board.forEach(p=>{(rounds[p.round]=rounds[p.round]||[]).push(p);});
+  const rk = Object.keys(rounds).map(Number).sort((a,b)=>a-b);
+  return `<div class="back" onclick="location.hash='#/drafts'">← All drafts</div>
+    <h1 class="page">${y} Draft</h1><p class="sub">${board.length} picks over ${rk.length} rounds.</p>
+    ${rk.map(r=>`<div class="section-t">Round ${r}</div>
+      <div class="draft-grid">
+        ${rounds[r].sort((a,b)=>a.pick-b.pick).map(p=>`<div class="dp">
+          <div class="pk">${p.pick}. ${p.pos?`<span class="pos ${p.pos}">${esc(p.pos)}</span>`:''}</div>
+          <div class="pl">${esc(p.playerName)}</div>
+          <div class="pm">${logo(p.logo,p.teamName,16)}${esc(p.manager)}</div>
+        </div>`).join("")}
+      </div>`).join("")}`;
+}
+
+/* ============ TRADES ============ */
+const LAST_TRADE_YEAR = String(Math.max(...(L.trades||[{year:YEARS[YEARS.length-1]}]).map(t=>t.year)));
+let tradeFilter = {year:LAST_TRADE_YEAR, owner:"all"};   // trades shown one season at a time
+function trades(){
+  const all = (L.trades||[]).slice().reverse();   // most recent first
+  // owners involved in any trade (by manager display name)
+  const owners = new Set();
+  all.forEach(t=>t.legs.forEach(l=>{owners.add(l.to.manager); owners.add(l.from.manager);}));
+  const ownerList = [...owners].filter(Boolean).sort();
+  const filtered = all.filter(t=>{
+    if(tradeFilter.year!=="all" && String(t.year)!==tradeFilter.year) return false;
+    if(tradeFilter.owner!=="all"){
+      const involved = t.legs.some(l=>l.to.manager===tradeFilter.owner||l.from.manager===tradeFilter.owner);
+      if(!involved) return false;
+    }
+    return true;
+  });
+  const tradeYears = [...new Set(all.map(t=>t.year))].sort((a,b)=>b-a);   // seasons that actually have trades
+  const yOpts = tradeYears.map(y=>`<option value="${y}"${tradeFilter.year==String(y)?' selected':''}>${y}</option>`).join("");
+  const oOpts = `<option value="all">All owners</option>`+ownerList.map(o=>`<option value="${esc(o)}"${tradeFilter.owner===o?' selected':''}>${esc(o)}</option>`).join("");
+  const items = filtered.map(t=>`
+    <div class="trade">
+      <div class="th"><span>${t.date?new Date(t.date).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):t.year}${t.week?` · Week ${t.week}`:''}</span>
+        <span class="link" onclick="location.hash='#/season/${t.year}'">${t.year} season ›</span></div>
+      <div class="trade-legs">
+        ${t.legs.map(leg=>{const dropped = leg.to.manager==='?';return `<div class="leg${dropped?' dropped':''}">
+          <div class="lto">${dropped?`<span class="drop-x">✕</span><span style="color:var(--red)">Dropped</span>`:`${logo(leg.to.logo,leg.to.teamName,24)}${esc(leg.to.manager)} receives`}</div>
+          ${leg.items.map(it=>`<div class="itm"><span class="ar">${dropped?'✕':'＋'}</span>${it.type==='player'?`${esc(it.name)} ${it.pos?`<span class="pos ${it.pos}">${esc(it.pos)}</span>`:''}`:esc(it.desc||it.type)}</div>`).join("")}
+        </div>`;}).join("")}
+      </div>
+    </div>`).join("");
+  return `<h1 class="page">Trade History</h1>
+    <p class="sub">Trades are shown one season at a time, most recent first.</p>
+    <div class="toolbar">
+      <span class="lbl">Season</span><select class="sel" onchange="setTradeFilter('year',this.value)">${yOpts}</select>
+      <span class="lbl">Owner</span><select class="sel" onchange="setTradeFilter('owner',this.value)">${oOpts}</select>
+      ${tradeFilter.owner!=='all'?`<span class="btn" onclick="setTradeFilter('owner','all')">Clear owner</span>`:''}
+      <span style="color:var(--muted2);font-size:12px;margin-left:auto">${filtered.length} shown</span>
+    </div>
+    <div class="panel">${items||'<div style="padding:20px;color:var(--muted)">No trades match these filters.</div>'}</div>`;
+}
+window.setTradeFilter = (k,v)=>{ tradeFilter[k]=v; render({keepScroll:true}); };
+
+/* ============ MISTAKES (most lopsided trades) ============ */
+function mistakes(){
+  const list = L.mistakes || [];
+  const uidOf = mgr => (LB.find(x=>x.name===mgr)||{}).userId || '';
+  const sideBlock = (s,kind)=>`<div class="mk-side ${kind}">
+      <div class="mk-head">${logo(s.logo,s.manager,30)}<div>
+        <div class="mk-mgr" onclick="location.hash='#/manager/${uidOf(s.manager)}'">${esc(s.manager)}</div>
+        <div class="mk-tag">${kind==='win'?'came away with':'gave it up for'}</div></div>
+        <div class="mk-pw"><span>${s.total.toFixed(0)}</span><small>pts after</small></div>
+      </div>
+      <div class="mk-players">${s.players.map(p=>`<div class="mk-pl"><span>${esc(p.name)} <span class="pos ${p.pos}">${esc(p.pos)}</span></span><b>${p.pts.toFixed(0)}</b></div>`).join("")}</div>
+    </div>`;
+  const card = m=>`<div class="panel mk-card">
+      <div class="mk-top">
+        <span>${m.date?new Date(m.date).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):m.year} · Week ${m.week}</span>
+        <span class="mk-diff">+${m.diffTotal.toFixed(0)} pts</span>
+      </div>
+      <div class="mk-body">
+        ${sideBlock(m.winner,'win')}
+        <div class="mk-vs">beat</div>
+        ${sideBlock(m.loser,'lose')}
+      </div>
+    </div>`;
+  return `<h1 class="page">Mistakes</h1>
+    <p class="sub">The most lopsided player-for-player trades in league history, ranked by the total points the two sides' players produced after the deal.<br>
+    <b>Injury Filter</b>: If a player involved in a trade had 3 or more consecutive games with a '0', this is marked as an <b>injury flag</b> in the data and the trade was excluded from this page.</p>
+    ${list.map(card).join("") || '<div class="panel" style="padding:20px;color:var(--muted)">No qualifying trades.</div>'}`;
+}
+
+/* ---- Finish-by-Season heatmap (shown on the Leaderboard page) ---- */
+function finColor(r,n){
+  if(r===1) return {bg:'var(--gold)',c:'#0b0e13'};                       // champion
+  if(r>=2&&r<=8)  return {bg:'rgba(61,220,132,0.345)',c:'var(--text)'};  // flat green (a solid finish)
+  if(r>=9&&r<=11) return {bg:'rgba(229,72,77,0.45)',c:'var(--text)'};    // flat red
+  return {bg:'rgba(229,72,77,0.80)',c:'var(--text)'};                    // last place, deepest red
+}
+function finishHeat(){
+  const cell=(uid,y)=>{const t=fin_for(uid,y); if(!t) return `<td class="self"></td>`;
+    const n=L.seasons[y].teams.length,r=t.rank,{bg,c}=finColor(r,n);
+    return `<td><div class="cell" style="background:${bg};color:${c}" title="${esc(uidName(uid))} ${y}: #${r}" onclick="location.hash='#/season/${y}'">${r}</div></td>`;};
+  return `<div class="section-t">Finish by Season</div>
+    <p class="sub" style="margin-top:-6px">Final placement each year. <span style="color:var(--gold)">Gold</span> = champion, green = a solid finish (2nd–8th), reds = the bottom. Click a cell to open that season.</p>
+    <div class="matrix-wrap"><table class="matrix"><thead><tr><th style="left:0;z-index:4">Manager</th>${YEARS.map(y=>`<th>${y}</th>`).join("")}</tr></thead>
+    <tbody>${ORDER.map(uid=>`<tr><th>${esc(uidName(uid))}</th>${YEARS.map(y=>cell(uid,y)).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+/* ============ CHARTS ============ */
+const REAL_YEARS = YEARS.filter(y=>!L.seasons[y].partial);
+function barChart(rows, grad, fmt){
+  const max = Math.max(...rows.map(r=>r.v), 1);
+  return `<div class="panel chart-card">${rows.map(r=>`<div class="bar-row">
+    <div class="bl">${esc(r.name)}</div>
+    <div class="bt"><div class="bf" style="width:${Math.max(2,100*r.v/max)}%;background:${grad};color:#0b0e13">${fmt(r.v)}</div></div>
+  </div>`).join("")}</div>`;
+}
+
+/* Finish-trajectory spaghetti chart with a player selector */
+let trajSel = [];   // empty = show all
+window.setTraj = uid => {
+  if(uid==='all'){ trajSel=[]; }
+  else { const i=trajSel.indexOf(uid); if(i>=0) trajSel.splice(i,1); else trajSel.push(uid); }
+  render({keepScroll:true});
+};
+function trajectory(){
+  const yrs = REAL_YEARS;
+  const mgrs = LB.filter(e=>yrs.filter(y=>fin_for(e.userId,y)).length>=5);
+  const hue = i=>Math.round(i*360/mgrs.length);
+  const shown = mgrs.filter(e=>trajSel.length===0 || trajSel.includes(e.userId));
+  const W=800,H=390,padL=46,padR=118,padT=18,padB=30,maxR=12;
+  const X=y=>padL+yrs.indexOf(y)/(yrs.length-1)*(W-padL-padR);
+  const Y=r=>padT+(r-1)/(maxR-1)*(H-padT-padB);
+  let grid='';
+  [1,4,8,12].forEach(r=>{grid+=`<line x1="${padL}" y1="${Y(r).toFixed(1)}" x2="${W-padR}" y2="${Y(r).toFixed(1)}" stroke="#26303f"/>`+
+    `<text x="${padL-8}" y="${(Y(r)+3).toFixed(1)}" text-anchor="end" fill="#647082" font-size="10">${r===1?'1st':(r===12?'12th':r)}</text>`;});
+  const xax=yrs.map(y=>`<text x="${X(y).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#647082" font-size="10">'${String(y).slice(2)}</text>`).join('');
+  let paths='',labels='';
+  mgrs.forEach((e,i)=>{
+    if(!shown.includes(e)) return;
+    const pts=yrs.filter(y=>fin_for(e.userId,y)).map(y=>[X(y),Y(fin_for(e.userId,y).rank)]);
+    if(pts.length<2) return;
+    const col=`hsl(${hue(i)} 68% 60%)`;
+    paths+=`<path d="${pts.map((p,j)=>(j?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')}" stroke="${col}"><title>${esc(e.name)}</title></path>`;
+    const last=pts[pts.length-1];
+    labels+=`<text class="tr-lbl" x="${(last[0]+6).toFixed(1)}" y="${(last[1]+3).toFixed(1)}" fill="${col}" font-size="10.5" font-weight="700">${esc(e.name)}</text>`;
+  });
+  const chips = `<div class="toolbar" style="gap:6px">
+    <button class="btn ${trajSel.length===0?'active':''}" onclick="setTraj('all')">All</button>
+    ${mgrs.map((e,i)=>`<button class="btn ${trajSel.includes(e.userId)?'active':''}" style="${trajSel.includes(e.userId)?`background:hsl(${hue(i)} 68% 55%);border-color:hsl(${hue(i)} 68% 55%);color:#0b0e13`:''}" onclick="setTraj('${e.userId}')">${esc(e.name)}</button>`).join("")}
+  </div>`;
+  return `<p class="sub" style="margin-top:-6px">Final placement each season (managers with 5+ seasons). Pick a manager to isolate them, add more to compare, or hover any line. Top = champion, bottom = last.</p>
+    ${chips}
+    <div class="panel chart-card"><svg class="spaghetti" viewBox="0 0 ${W} ${H}" width="100%">${grid}${paths}${labels}${xax}</svg></div>`;
+}
+
+/* Trade Master: net rest-of-season points via trades, per season (diverging) */
+function tradeMaster(){
+  const rows = L.tradeMaster || [];
+  if(!rows.length) return '<div class="panel chart-card"><p class="sub" style="margin:0">No trade data.</p></div>';
+  const maxA = Math.max(...rows.map(r=>Math.abs(r.perSeason)),1);
+  return `<p class="sub" style="margin-top:-6px">Net fantasy points a manager's trades produced — points gained from players acquired minus points lost from players sent away (rest-of-season each time), averaged per season played so long-timers aren't inflated. Trades flagged for injury (a swapped player with 3+ straight zeros) are excluded, same as the Mistakes page.</p>
+    <div class="panel chart-card">${rows.map(r=>{
+      const pos=r.perSeason>=0, pct=50*Math.abs(r.perSeason)/maxA;
+      return `<div class="luck-row"><div class="bl">${esc(r.name)}</div>
+        <div class="luck-track"><div class="luck-mid"></div><div class="luck-fill ${pos?'pos':'neg'}" style="width:${pct}%"></div></div>
+        <div class="luck-val" style="color:${pos?'var(--green)':'var(--red)'}">${pos?'+':''}${r.perSeason.toFixed(0)}<small>/season · ${r.net>=0?'+':''}${Math.round(r.net)} all-time</small></div>
+      </div>`;}).join("")}</div>`;
+}
+
+/* Weekly high-score crowns */
+function crowns(){
+  const c={};
+  YEARS.forEach(y=>{const wks=L.seasons[y].weeks||{}; Object.values(wks).forEach(games=>{
+    let best=null;
+    games.forEach(g=>{[[g.t1,g.p1],[g.t2,g.p2]].forEach(([t,p])=>{ if(t&&t.userId&&(best===null||p>best.p)) best={uid:t.userId,name:t.manager,p}; });});
+    if(best){ (c[best.uid]||(c[best.uid]={name:best.name,v:0})).v++; }
+  });});
+  const rows=Object.values(c).sort((a,b)=>b.v-a.v);
+  return `<p class="sub" style="margin-top:-6px">How often each manager posted the single highest score of the week (regular season; 2019 excluded).</p>
+    ${barChart(rows,'linear-gradient(90deg,var(--gold-dim),var(--gold))',v=>`${v} 👑`)}`;
+}
+
+/* Championship droughts (champions + those still chasing) */
+const DROUGHT_OVERRIDE = {"12483028": 12};   // Pachi has played since 2014
+function droughts(){
+  const LAST=Math.max(...YEARS);
+  const set = LB.filter(e=>e.titles>0 || e.yearsList.includes(2025));
+  const rows = set.map(e=>{
+    if(e.titles>0){ const last=Math.max(...e.titleYears); return {name:e.name, v:LAST-last, won:true, last}; }
+    const span = DROUGHT_OVERRIDE[e.userId] || (LAST - Math.min(...e.yearsList) + 1);
+    return {name:e.name, v:span, won:false};
+  }).sort((a,b)=>b.v-a.v);
+  const max = Math.max(...rows.map(r=>r.v),1);
+  const label = r => r.won ? (r.v===0?'reigning 🏆':`${r.v} yr${r.v===1?'':'s'} · last ${r.last}`) : `${r.v} yr${r.v===1?'':'s'} · last: NEVER`;
+  return `<p class="sub" style="margin-top:-6px">Years since each manager's most recent title. Managers who've never won show their full chase with <b>last: NEVER</b>.</p>
+    <div class="panel chart-card">${rows.map(r=>`<div class="bar-row">
+      <div class="bl">${esc(r.name)}</div>
+      <div class="bt"><div class="bf" style="width:${Math.max(2,100*r.v/max)}%;background:${r.won?'linear-gradient(90deg,#7a2a2d,var(--red))':'linear-gradient(90deg,#3a4152,#647082)'}"></div></div>
+      <div class="dr-val ${r.won?'':'never'}">${label(r)}</div>
+    </div>`).join("")}</div>`;
+}
+
+/* Average finish — podium for the three most consistent, ranked list below */
+function averageFinish(){
+  const rows = LB.filter(e=>e.seasons>=3 && e.avgFinish!=null).sort((a,b)=>a.avgFinish-b.avgFinish);
+  const pod=(e,cls,medal)=> e?`<div class="pod ${cls}">${logo(e.logo,e.name,50)}
+      <div class="pod-name">${esc(e.name)}</div><div class="pod-team">avg ${e.avgFinish.toFixed(2)}</div>
+      <div class="pod-block"><span class="pod-place">${medal}</span></div></div>`:'';
+  const rest = rows.slice(3);
+  return `<p class="sub" style="margin-top:-6px">Career average finishing position — lower is better (managers with 3+ seasons). The three most consistent take the podium.</p>
+    <div class="panel" style="padding:22px">
+      <div class="podium">${pod(rows[1],'p2','2ND')}${pod(rows[0],'p1','1ST')}${pod(rows[2],'p3','3RD')}</div>
+      <div class="tbl-wrap" style="margin-top:20px;max-height:none">
+        <table><thead><tr><th>#</th><th>Manager</th><th class="num">Avg Finish</th><th class="num">Seasons</th><th class="num">Best</th></tr></thead><tbody>
+        ${rest.map((e,i)=>`<tr><td class="mono" style="color:var(--muted2)">${i+4}</td>
+          <td><div class="team-cell" onclick="location.hash='#/manager/${e.userId}'">${logo(e.logo,e.name,26)}<span class="tn">${esc(e.name)}</span></div></td>
+          <td class="num">${e.avgFinish.toFixed(2)}</td><td class="num">${e.seasons}</td><td class="num">${e.bestFinish}</td></tr>`).join("")}
+        </tbody></table></div>
+    </div>`;
+}
+
+function charts(){
+  const tp = LB.map(e=>({name:e.name,v:e.pf})).sort((a,b)=>b.v-a.v);
+  const avg = LB.map(e=>({name:e.name,v:e.pf/Math.max(1,(e.wins+e.losses+e.draws))})).sort((a,b)=>b.v-a.v);
+  return `<h1 class="page">Charts & Trends</h1><p class="sub">Visual history of the league.</p>
+    <div class="section-t">Total Points (all-time PF)</div>
+    ${barChart(tp,'linear-gradient(90deg,var(--gold-dim),var(--gold))',v=>Math.round(v).toLocaleString())}
+    <div class="section-t">Average Finish</div>
+    ${averageFinish()}
+    <div class="section-t">Average Points per Game</div>
+    ${barChart(avg,'linear-gradient(90deg,var(--blue),#7db4ff)',v=>v.toFixed(1))}
+    <div class="section-t">Weekly High-Score Crowns 👑</div>
+    ${crowns()}
+    <div class="section-t">Finish Trajectories</div>
+    ${trajectory()}
+    <div class="section-t">Championship Droughts</div>
+    ${droughts()}
+    <div class="section-t">Best Trade Master</div>
+    ${tradeMaster()}`;
+}
+
+/* ============ MODAL ============ */
+function openModal(html){
+  let m = document.getElementById("modal");
+  if(!m){ m=document.createElement("div"); m.id="modal"; document.body.appendChild(m); }
+  m.style.cssText="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px";
+  m.innerHTML=`<div class="panel" style="max-width:640px;width:100%;padding:20px;position:relative;max-height:86vh;overflow:auto">
+     <div style="position:absolute;right:14px;top:12px;cursor:pointer;color:var(--muted);font-size:20px;font-weight:800" onclick="closeModal()">×</div>${html}</div>`;
+  m.onclick=e=>{ if(e.target===m) closeModal(); };
+}
+window.closeModal = ()=>{ const m=document.getElementById("modal"); if(m) m.remove(); };
+
+/* ============ ROUTER ============ */
+function render(opts){
+  const keepScroll = opts && opts.keepScroll;
+  const sy = window.scrollY;
+  const h = location.hash || "#/";
+  const parts = h.slice(2).split("/");   // strip '#/'
+  let active = "#/"+parts[0];
+  if(active==="#/") active="#/";
+  let html="";
+  try{
+    switch(parts[0]){
+      case "": html=home(); active="#/"; break;
+      case "leaderboard": html=leaderboard(); break;
+      case "managers": html=managers(); break;
+      case "manager": html=manager(parts[1]); active="#/managers"; break;
+      case "h2h": html=h2h(); break;
+      case "seasons": html=seasons(); break;
+      case "season": html=season(parts[1]); active="#/seasons"; break;
+      case "records": html=records(); break;
+      case "drafts": html=drafts(); break;
+      case "draft": html=draft(parts[1]); active="#/drafts"; break;
+      case "trades": html=trades(); break;
+      case "mistakes": html=mistakes(); break;
+      case "charts": html=charts(); break;
+      default: html=home(); active="#/";
+    }
+  }catch(err){ html=`<div class="panel" style="padding:20px"><b>Something went wrong rendering this page.</b><pre style="color:var(--red);white-space:pre-wrap">${esc(err.stack||err)}</pre></div>`; }
+  renderNav(active);
+  app.innerHTML = html + `<div class="foot">${esc(L.leagueName)} · ${YEARS[0]}–${YEARS[YEARS.length-1]} · archived from NFL.com Fantasy before shutdown.<br>Manager identities merged per league owner. Built from locally-scraped data.</div>`;
+  window.scrollTo(0, keepScroll ? sy : 0);
+}
+window.addEventListener("hashchange", ()=>{ if(window.closeModal) window.closeModal(); render(); });
+render();

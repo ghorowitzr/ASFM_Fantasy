@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">
+  <defs>
+    <path id="shield" d="M14 8 H186 V128 C186 178 150 210 100 232 C50 210 14 178 14 128 Z"/>
+  </defs>
+  <!-- shield body -->
+  <use href="#shield" fill="#e12630"/>
+  <!-- inner white keyline -->
+  <use href="#shield" fill="none" stroke="#fff" stroke-width="5" transform="translate(0,0)"/>
+  <path d="M22 15 H178 V127 C178 172 146 201 100 221 C54 201 22 172 22 127 Z" fill="none" stroke="#fff" stroke-width="4"/>
+
+  <!-- ===== top crest: three white emblems ===== -->
+  <!-- dividers -->
+  <g stroke="#fff" stroke-width="3">
+    <line x1="70" y1="26" x2="70" y2="74"/>
+    <line x1="130" y1="26" x2="130" y2="74"/>
+    <line x1="30" y1="74" x2="170" y2="74"/>
+  </g>
+
+  <!-- left: lamp of knowledge -->
+  <g fill="#fff">
+    <path d="M40 60 q10 -14 22 0 q-11 6 -22 0 Z"/>
+    <path d="M50 50 q2 -8 6 -10 q-1 5 -4 8 Z"/>
+    <rect x="49" y="60" width="4" height="6"/>
+    <rect x="42" y="66" width="18" height="3" rx="1.5"/>
+  </g>
+
+  <!-- center: open book with laurel -->
+  <g fill="#fff">
+    <path d="M86 46 q14 -6 14 3 q0 -9 14 -3 v14 q-14 -5 -14 2 q0 -7 -14 -2 Z"/>
+    <path d="M78 40 q-6 8 -3 18 q4 -2 5 -8 q-3 -4 -2 -10Z"/>
+    <path d="M122 40 q6 8 3 18 q-4 -2 -5 -8 q3 -4 2 -10Z"/>
+  </g>
+
+  <!-- right: crossed keys -->
+  <g stroke="#fff" stroke-width="3.5" fill="none">
+    <line x1="142" y1="50" x2="162" y2="68"/>
+    <line x1="162" y1="50" x2="142" y2="68"/>
+    <circle cx="141" cy="49" r="4"/><circle cx="163" cy="49" r="4"/>
+    <path d="M159 66 l4 4 M162 63 l4 4" stroke-width="3"/>
+    <path d="M145 66 l-4 4 M142 63 l-4 4" stroke-width="3"/>
+  </g>
+
+  <!-- ===== ASF wordmark ===== -->
+  <text x="100" y="128" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+        font-weight="800" font-size="58" fill="#fff" letter-spacing="1">ASF</text>
+  <!-- M tab -->
+  <rect x="82" y="150" width="36" height="34" fill="#fff"/>
+  <text x="100" y="178" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+        font-weight="800" font-size="30" fill="#e12630">M</text>
+</svg>

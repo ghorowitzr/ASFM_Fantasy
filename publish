@@ -1,0 +1,27 @@
+#!/bin/bash
+# One-command publish: commits any changes and pushes to GitHub,
+# which triggers Vercel to redeploy the live site automatically.
+# Usage:  ./publish            (auto message with date/time)
+#         ./publish "message"  (custom commit message)
+
+cd "$(dirname "$0")" || { echo "Could not find the site folder."; exit 1; }
+
+git add -A
+
+if git diff --cached --quiet; then
+  echo "Nothing new to publish — the live site already matches your files."
+  exit 0
+fi
+
+msg="${1:-Update $(date '+%Y-%m-%d %H:%M')}"
+git commit -m "$msg" || { echo "Commit failed."; exit 1; }
+
+echo "Pushing to GitHub..."
+if git push; then
+  echo ""
+  echo "Done. Vercel will redeploy your site in ~30 seconds."
+else
+  echo ""
+  echo "Push failed — check your internet connection or GitHub sign-in and try again."
+  exit 1
+fi

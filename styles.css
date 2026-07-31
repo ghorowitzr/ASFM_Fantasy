@@ -130,9 +130,15 @@ h1.page{font-size:29px;font-weight:800;letter-spacing:-.4px;margin:4px 0 4px}
 .trophy .champ-ribbon{position:absolute;top:14px;left:-34px;transform:rotate(-45deg);z-index:3;
   background:linear-gradient(90deg,#b8951f,#ffe58a,#b8951f);color:#241a04;font-size:8.5px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;
   padding:3px 40px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
-/* staggered fade + pop for the trophy case on page load */
-.pop-stagger{animation:trophyPop .5s cubic-bezier(.2,.75,.3,1) backwards}
+/* staggered fade + pop — held paused until the case scrolls into view */
+.pop-stagger{animation:trophyPop .5s cubic-bezier(.2,.75,.3,1) backwards paused}
+.trophy-grid.play .pop-stagger{animation-play-state:running}
 @keyframes trophyPop{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+/* touch devices: no hover, so auto-shine and show the gloss for depth */
+@media (hover:none){
+  .trophy::before{animation:cardShine 3.4s ease-in-out infinite;animation-delay:1.2s}
+  .trophy .gloss{opacity:.35}
+}
 .trophy .ty{position:absolute;right:14px;top:12px;font-weight:800;color:var(--gold);font-size:14px;z-index:3}
 .trophy .tn,.trophy .tt,.trophy .rec,.trophy .tro{position:relative;z-index:2}
 .trophy .tro{font-size:22px;margin-bottom:8px}

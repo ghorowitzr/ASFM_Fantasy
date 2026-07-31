@@ -108,7 +108,7 @@ function home(){
   <div class="section-t">The Trophy Case</div>
   <div class="trophy-grid">
     ${champs.slice().reverse().map((c,i)=>`
-      <div class="trophy pop-stagger" style="animation-delay:${(i*0.14).toFixed(2)}s" onclick="location.hash='#/season/${c.y}'">
+      <div class="trophy ${window.__trophyPlayed?'':'pop-stagger'}" ${window.__trophyPlayed?'':`style="animation-delay:${(i*0.14).toFixed(2)}s"`} onclick="location.hash='#/season/${c.y}'">
         <span class="champ-ribbon">Champion</span>
         <span class="gloss"></span>
         <div class="ty">${c.y}</div>
@@ -275,10 +275,11 @@ function h2h(){
     }).join("");
     return `<tr><th title="${esc(uidName(a))}">${esc(uidName(a))}</th>${cells}</tr>`;
   }).join("");
-  return `<h1 class="page">Head-to-Head Grid</h1>
-    <p class="sub">All-time records, regular season + playoffs. The 12 current (2025) owners are listed first, then everyone else by total wins. Read across each row: that manager's record <b>vs</b> each opponent. Green = winning record. Click any cell for the full series.</p>
-    <div class="matrix-wrap"><table class="matrix"><thead><tr><th style="left:0;z-index:4">vs →</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-    ${whoOwnsWho()}`;
+  return `<h1 class="page">Head-to-Head</h1>
+    ${whoOwnsWho()}
+    <div class="section-t" style="margin-top:34px">Head-to-Head Grid</div>
+    <p class="sub" style="margin-top:-4px">All-time records, regular season + playoffs. The 12 current (2025) owners are listed first, then everyone else by total wins. Read across each row: that manager's record <b>vs</b> each opponent. Green = winning record. Click any cell for the full series.</p>
+    <div class="matrix-wrap"><table class="matrix"><thead><tr><th style="left:0;z-index:4">vs →</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /* ---- Who Owns Who? (current owners only) ---- */
@@ -287,21 +288,22 @@ window.setWow = v => { wowView = v; render({keepScroll:true}); };
 function whoOwnsWho(){
   const MIN = 5;   // minimum games for a rivalry to count
   const EXCLUDE = new Set(["10378943","5739695","9739759","11730593","12452510","12483146"]); // Bustindui, Iker, Sebastian, Xavi, Juan Carlos, Rafael (inactive)
-  const ALWAYS = new Set(["35264419|9017621"]); // Guardado owning Rodrigo — kept because it's funny
+  const ALWAYS = new Set(["35264419|9017621","27058254|12452510"]); // Guardado>Rodrigo, Hector>Juan Carlos — kept as special cases
   const current = H2H_ORDER.filter(isCurrent);
-  // all qualifying (owner in current) pairings — inactive opponents excluded
+  // all qualifying (owner in current) pairings — inactive opponents excluded (unless a kept case)
   let pairs = [];
   current.forEach(a=>H2H_ORDER.forEach(b=>{
-    if(a===b || EXCLUDE.has(b)) return;
-    const d=L.h2h[`${a}|${b}`]; if(!d) return;
-    const g=d.w+d.l; if(g<MIN && !ALWAYS.has(`${a}|${b}`)) return;
+    const key = `${a}|${b}`;
+    if(a===b || (EXCLUDE.has(b) && !ALWAYS.has(key))) return;
+    const d=L.h2h[key]; if(!d) return;
+    const g=d.w+d.l; if(g<MIN && !ALWAYS.has(key)) return;
     pairs.push({a, b, w:d.w, l:d.l, g, wp:d.w/g, pf:d.pf/g, pa:d.pa/g});
   }));
   let rows;
   const FAV = new Set(["12483028|27058254"]);   // tie-break nudge: Pachi owns Hector ranks above equal 9-4 ties
   const fav = p => FAV.has(`${p.a}|${p.b}`) ? 1 : 0;
   if(wowView==="total"){
-    rows = pairs.slice().sort((x,y)=>(y.wp-x.wp)||(y.g-x.g)||(fav(y)-fav(x))||((y.pf-y.pa)-(x.pf-x.pa))).slice(0,10);
+    rows = pairs.slice().sort((x,y)=>(y.wp-x.wp)||(y.g-x.g)||(fav(y)-fav(x))||((y.pf-y.pa)-(x.pf-x.pa))).slice(0,15);
   } else {
     // best single matchup per current owner (by win%)
     const best={};
@@ -318,10 +320,10 @@ function whoOwnsWho(){
     <td class="num">${p.pf.toFixed(1)}–${p.pa.toFixed(1)}</td>
     <td><span class="link" onclick="showSeries('${p.a}','${p.b}')">games ›</span></td>
   </tr>`;
-  return `<div class="section-t" style="margin-top:34px">Who Owns Who?</div>
-    <p class="sub" style="margin-top:-4px">Most dominant matchups among the 12 current owners, ranked by win% (minimum ${MIN} games — with one under-the-limit exception for Guardado's perfect record over Rodrigo). Inactive past owners excluded.</p>
+  return `<div class="section-t">Who Owns Who?</div>
+    <p class="sub" style="margin-top:-4px">Most dominant matchups among the 12 current owners, ranked by win% (minimum ${MIN} games). Inactive past owners excluded.</p>
     <div class="toolbar">
-      <button class="btn ${wowView==='total'?'active':''}" onclick="setWow('total')">All Ownership 🫃</button>
+      <button class="btn ${wowView==='total'?'active':''}" onclick="setWow('total')">Ownership 🫃</button>
       <button class="btn ${wowView==='byManager'?'active':''}" onclick="setWow('byManager')">By Manager</button>
     </div>
     <div class="tbl-wrap"><table><thead><tr>
@@ -1032,14 +1034,17 @@ function animateBars(){
 /* cursor-follow 3D tilt + metallic gloss on champion cards */
 function attachTilt(){
   document.querySelectorAll('.trophy, .season-card').forEach(el => {
-    el.onmousemove = e => {
+    const move = (cx, cy) => {
       const r = el.getBoundingClientRect();
-      const rx = (e.clientX - r.left) / r.width, ry = (e.clientY - r.top) / r.height;
+      const rx = (cx - r.left) / r.width, ry = (cy - r.top) / r.height;
       el.style.transform = `perspective(620px) rotateY(${(rx-0.5)*9}deg) rotateX(${-(ry-0.5)*9}deg) translateY(-4px)`;
       el.style.setProperty('--gx', (rx*100).toFixed(1) + '%');
       el.style.setProperty('--gy', (ry*100).toFixed(1) + '%');
     };
+    el.onmousemove = e => move(e.clientX, e.clientY);
     el.onmouseleave = () => { el.style.transform = ''; };
+    el.ontouchmove = e => { const t = e.touches[0]; if(t) move(t.clientX, t.clientY); };   // 3D on mobile drag
+    el.ontouchend = () => { el.style.transform = ''; };
   });
 }
 /* gold confetti burst — fires once when the trophy case enters view */
@@ -1062,11 +1067,16 @@ function confettiBurst(host){
 }
 function initTrophyFx(){
   const grid = document.querySelector('.trophy-grid');
-  if(!grid || confettiFired) return;
-  if(!('IntersectionObserver' in window)){ confettiFired = true; confettiBurst(grid); return; }
+  if(!grid) return;
+  const play = () => {
+    grid.classList.add('play');          // run the staggered pop-in
+    window.__trophyPlayed = true;
+    if(!confettiFired){ confettiFired = true; confettiBurst(grid); }
+  };
+  if(!('IntersectionObserver' in window)){ play(); return; }
   const io = new window.IntersectionObserver(ents => {
-    ents.forEach(en => { if(en.isIntersecting && !confettiFired){ confettiFired = true; confettiBurst(grid); io.disconnect(); } });
-  }, {threshold:.3});
+    ents.forEach(en => { if(en.isIntersecting){ play(); io.disconnect(); } });
+  }, {threshold:.15});
   io.observe(grid);
 }
 /* count-up animation for stat numbers — starts only when the stats scroll into

@@ -216,7 +216,7 @@ function manager(uid){
   <div class="prof-head">
     ${logo(e.photo||e.logo,e.name,110)}
     <div style="flex:1">
-      <div class="nm">${esc(e.name)}</div>
+      <div class="nm">${esc(e.name)}${uid==='27058254'?' <span style="font-size:34px" title="G.O.A.T.">🐐</span>':''}</div>
       <div class="meta">${e.seasons} seasons · ${seasons[0]}–${seasons[seasons.length-1]}${co.length?` · co-managers: ${esc(co.join(", "))}`:''}</div>
       <div class="chips">
         ${e.titles?`<span class="pill gold">${'🏆'.repeat(e.titles)} ${e.titles}× champion</span>`:''}
@@ -639,7 +639,7 @@ function records(){
       ${gcard("Highest single week","🔥",wkItems(R.highestWeek))}
       ${gcard("Best single-player games","⭐",playerItems(R.topPlayerGames))}
       ${gcard("Closest games","😰",gameItems(R.nailbiters,g=>`${g.margin.toFixed(2)}`))}
-      ${gcard("Highest-scoring seasons","📈",seasonItems(R.bestSeasonPF,s=>`${s.pf.toFixed(0)}<br><small>PF</small>`))}
+      ${gcard("Highest-scoring seasons","📈",seasonItems(R.bestSeasonPF,s=>`${(Math.floor(s.pf*10)/10).toFixed(1)}<br><small>PF</small>`))}
       ${gcard("Most points in a loss","💔",wkItems(R.mostInLoss))}
       ${gcard("Lowest single week","🥶",wkItems(R.lowestWeek))}
       ${gcard("Biggest blowouts","💥",gameItems(R.blowouts,g=>`+${g.margin.toFixed(1)}`))}
@@ -1069,26 +1069,41 @@ function initTrophyFx(){
   }, {threshold:.3});
   io.observe(grid);
 }
-/* count-up animation for stat numbers — slower, one at a time for drama */
+/* count-up animation for stat numbers — starts only when the stats scroll into
+   view (works on mobile) or on hover; slower, one at a time for drama */
 function animateCounters(){
+  const els = [...document.querySelectorAll('.count')];
+  if(!els.length) return;
   const raf = window.requestAnimationFrame;
   const nowFn = (window.performance && performance.now) ? () => performance.now() : () => Date.now();
-  const dur = 1100;   // per-counter duration (slower)
-  document.querySelectorAll('.count').forEach((el, idx)=>{
-    const target = +el.dataset.target || 0;
-    const begin = () => {
-      if(!raf){ el.textContent = target.toLocaleString(); return; }
-      const t0 = nowFn();
-      const step = () => {
-        const p = Math.min(1, (nowFn() - t0) / dur);
-        const eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = Math.round(target * eased).toLocaleString();
-        if (p < 1) raf(step);
+  const dur = 1100;
+  let started = false;
+  const run = () => {
+    if(started) return; started = true;
+    els.forEach((el, idx)=>{
+      const target = +el.dataset.target || 0;
+      const begin = () => {
+        if(!raf){ el.textContent = target.toLocaleString(); return; }
+        const t0 = nowFn();
+        const step = () => {
+          const p = Math.min(1, (nowFn() - t0) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = Math.round(target * eased).toLocaleString();
+          if (p < 1) raf(step);
+        };
+        raf(step);
       };
-      raf(step);
-    };
-    setTimeout(begin, idx * dur);   // each starts only after the previous finishes
-  });
+      setTimeout(begin, idx * dur);   // each starts only after the previous finishes
+    });
+  };
+  const host = els[0].closest('.stat-row') || els[0];
+  host.addEventListener('mouseenter', run, {once:true});   // hover start (desktop)
+  if('IntersectionObserver' in window){
+    const io = new window.IntersectionObserver(ents=>{
+      ents.forEach(en=>{ if(en.isIntersecting){ run(); io.disconnect(); } });
+    }, {threshold:.5});
+    io.observe(host);
+  } else { run(); }
 }
 window.addEventListener("hashchange", ()=>{ if(window.closeModal) window.closeModal(); render(); });
 render();

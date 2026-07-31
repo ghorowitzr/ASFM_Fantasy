@@ -75,35 +75,42 @@ function home(){
   const totalPts = LB.reduce((a,e)=>a+e.pf,0);
 
   return `
-  <div class="champ-photo-wrap">
-    <div class="champ-tag">The ASFM League · Est. 2014</div>
-    <div class="champ-photo"><img src="champions.png" alt="The ASFM League"></div>
-  </div>
-  <div class="hero">
-    <div class="yr">${reign.y}</div>
-    ${shine(logo(reign.logo, reign.teamName, 120).replace('class="avatar','class="avatar big"').replace('width:120px;height:120px',''))}
-    <div style="flex:1;min-width:240px">
-      <div class="crown">🏆 Reigning Champion · ${reign.y}</div>
-      <div class="champ-name">${esc(reign.manager)}</div>
-      <div class="champ-team">${esc(reign.teamName)} · ${recStr(reign)} in the regular season</div>
-      <div class="chips" style="margin-top:14px">
-        <span class="pill gold">${titleCount[reign.userId]}× champion</span>
-        <span class="pill">${YEARS.length} seasons of history</span>
+  <div class="hof-top">
+    <div class="hof-photo">
+      <div class="champ-photo-wrap">
+        <div class="champ-tag">The ASFM League · Est. 2014</div>
+        <div class="champ-photo"><img src="champions.png" alt="The ASFM League"></div>
+      </div>
+    </div>
+    <div class="hof-right">
+      <div class="hero">
+        <div class="yr">${reign.y}</div>
+        ${shine(logo(reign.logo, reign.teamName, 120).replace('class="avatar','class="avatar big"').replace('width:120px;height:120px',''))}
+        <div style="flex:1;min-width:180px">
+          <div class="crown">🏆 Reigning Champion · ${reign.y}</div>
+          <div class="champ-name">${esc(reign.manager)}</div>
+          <div class="champ-team">${esc(reign.teamName)} · ${recStr(reign)} in the regular season</div>
+          <div class="chips" style="margin-top:14px">
+            <span class="pill gold">${titleCount[reign.userId]}× champion</span>
+            <span class="pill">${YEARS.length} seasons of history</span>
+          </div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div class="stat"><div class="n count" data-target="${YEARS.length}">0</div><div class="l">Seasons</div></div>
+        <div class="stat"><div class="n count" data-target="${LB.length}">0</div><div class="l">Managers</div></div>
+        <div class="stat"><div class="n count" data-target="${totalGames}">0</div><div class="l">Games played</div></div>
+        <div class="stat"><div class="n count" data-target="${Math.round(totalPts)}">0</div><div class="l">Total points</div></div>
       </div>
     </div>
   </div>
 
-  <div class="stat-row">
-    <div class="stat"><div class="n count" data-target="${YEARS.length}">0</div><div class="l">Seasons</div></div>
-    <div class="stat"><div class="n count" data-target="${LB.length}">0</div><div class="l">Managers</div></div>
-    <div class="stat"><div class="n count" data-target="${totalGames}">0</div><div class="l">Games played</div></div>
-    <div class="stat"><div class="n count" data-target="${Math.round(totalPts)}">0</div><div class="l">Total points</div></div>
-  </div>
-
   <div class="section-t">The Trophy Case</div>
   <div class="trophy-grid">
-    ${champs.slice().reverse().map(c=>`
-      <div class="trophy" onclick="location.hash='#/season/${c.y}'">
+    ${champs.slice().reverse().map((c,i)=>`
+      <div class="trophy pop-stagger" style="animation-delay:${(i*0.14).toFixed(2)}s" onclick="location.hash='#/season/${c.y}'">
+        <span class="champ-ribbon">Champion</span>
+        <span class="gloss"></span>
         <div class="ty">${c.y}</div>
         <div class="tro">🏆</div>
         ${shine(logo(c.logo, c.teamName, 56))}
@@ -124,11 +131,13 @@ function home(){
 function titlesBar(){
   const rows = L.charts.titlesByManager;
   return `<div class="panel" style="padding:4px 0">
-    ${rows.map((r,i)=>`<div style="display:flex;align-items:center;gap:14px;padding:11px 18px;${i<rows.length-1?'border-bottom:1px solid var(--line)':''}">
-       <span style="width:130px;font-weight:800;font-size:15px">${esc(r.name)}</span>
+    ${rows.map((r,i)=>{const e=LB.find(x=>x.name===r.name);const img=e?(e.photo||e.logo):r.logo;
+      return `<div style="display:flex;align-items:center;gap:13px;padding:11px 18px;${i<rows.length-1?'border-bottom:1px solid var(--line)':''}">
+       ${logo(img,r.name,40)}
+       <span style="min-width:118px;font-weight:800;font-size:15px">${esc(r.name)}</span>
        <span style="font-size:26px;letter-spacing:3px;line-height:1">${'🏆'.repeat(r.titles)}</span>
        <span style="margin-left:auto;color:var(--muted);font-weight:700">${r.titles}</span>
-     </div>`).join("")}
+     </div>`;}).join("")}
   </div>`;
 }
 
@@ -158,7 +167,7 @@ function leaderboard(){
     ${rows.map((e,i)=>`<tr>
       <td class="mono" style="color:var(--muted2)">${i+1}</td>
       <td><div class="team-cell" onclick="location.hash='#/manager/${e.userId}'">
-        ${logo(e.logo,e.name,30)}<div><div class="tn">${esc(e.name)}</div><div class="mn">${e.coOwner?('&amp; '+esc(e.coOwner)):''}</div></div></div></td>
+        ${logo(e.photo||e.logo,e.name,42)}<div><div class="tn">${esc(e.name)}</div><div class="mn">${e.coOwner?('&amp; '+esc(e.coOwner)):''}</div></div></div></td>
       <td class="num">${recStr(e)}</td>
       <td class="num">${(e.winPct*100).toFixed(1)}</td>
       <td class="num">${e.seasons}</td>
@@ -184,7 +193,7 @@ function managers(){
   return `<h1 class="page">Managers</h1><p class="sub">${LB.length} people have played in this league, ordered by titles then total wins. Tap anyone for their full history.</p>
     <div class="grid-cards">
     ${ordered.map(e=>`<div class="mcard" onclick="location.hash='#/manager/${e.userId}'">
-       ${logo(e.logo,e.name,50)}
+       ${logo(e.photo||e.logo,e.name,64)}
        <div><div class="mn">${esc(e.name)}</div>
          <div class="ms">${e.seasons} seasons · ${recStr(e)}</div>
          ${e.titles?`<div class="mt">${'🏆'.repeat(e.titles)} ${e.titles} title${e.titles>1?'s':''}</div>`:''}
@@ -200,12 +209,12 @@ function manager(uid){
   // opponents (h2h)
   const opps = [];
   ORDER.forEach(o=>{ if(o===uid) return; const d=L.h2h[`${uid}|${o}`]; if(d&&(d.w+d.l)>0) opps.push({o,...d}); });
-  opps.sort((a,b)=>(b.w+b.l)-(a.w+a.l));
+  opps.sort((a,b)=>(b.w/(b.w+b.l))-(a.w/(a.w+a.l)) || (b.w+b.l)-(a.w+a.l));
   const co = (rec.coManagers||[]).filter(Boolean);
   return `
   <div class="back" onclick="location.hash='#/managers'">← All managers</div>
   <div class="prof-head">
-    ${logo(e.logo,e.name,88)}
+    ${logo(e.photo||e.logo,e.name,110)}
     <div style="flex:1">
       <div class="nm">${esc(e.name)}</div>
       <div class="meta">${e.seasons} seasons · ${seasons[0]}–${seasons[seasons.length-1]}${co.length?` · co-managers: ${esc(co.join(", "))}`:''}</div>
@@ -231,7 +240,7 @@ function manager(uid){
     ${seasons.map(y=>{ const t=fin_for(uid,y); const tm=rec.teams[y]||{};
       const col = t?.rank===1?'var(--gold)':(t&&t.rank<=4?'var(--green)':(t&&t.rank===L.seasons[y].teams.length?'var(--red)':'var(--muted)'));
       return `<div class="tl-card" onclick="location.hash='#/season/${y}'" style="cursor:pointer">
-        ${logo(tm.logo,tm.teamName,42)}
+        ${logo(tm.logo,tm.teamName,52)}
         <div><div class="y">${y}${t&&t.rank===1?' 🏆':''}</div>
           <div class="t">${esc(tm.teamName||'')}</div>
           <div class="fin" style="color:${col}">${t?(t.wins==null?`#${t.rank}`:`#${t.rank} · ${recStr(t)}`):'—'}</div>
@@ -241,7 +250,7 @@ function manager(uid){
   <div class="section-t">Head-to-Head Rivalries</div>
   <div class="tbl-wrap"><table><thead><tr><th>Opponent</th><th class="num">Record</th><th class="num">Win%</th><th class="num">Avg PF</th><th class="num">Avg PA</th></tr></thead><tbody>
     ${opps.map(r=>{const g=r.w+r.l;return `<tr>
-      <td><div class="team-cell" onclick="location.hash='#/manager/${r.o}'">${logo(LB.find(x=>x.userId===r.o)?.logo,uidName(r.o),26)}<span class="tn">${esc(uidName(r.o))}</span></div></td>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${r.o}'">${logo(LB.find(x=>x.userId===r.o)?.logo,uidName(r.o),34)}<span class="tn">${esc(uidName(r.o))}</span></div></td>
       <td class="num">${r.w}-${r.l}</td>
       <td class="num" style="color:${r.w>r.l?'var(--green)':(r.w<r.l?'var(--red)':'inherit')}">${g?(100*r.w/g).toFixed(0):0}%</td>
       <td class="num">${(r.pf/g).toFixed(1)}</td>
@@ -301,9 +310,9 @@ function whoOwnsWho(){
   }
   const row = (p,i)=>`<tr>
     <td class="mono" style="color:var(--muted2)">${i+1}</td>
-    <td><div class="team-cell" onclick="location.hash='#/manager/${p.a}'">${logo(LB.find(x=>x.userId===p.a)?.logo,uidName(p.a),26)}<span class="tn">${esc(uidName(p.a))}</span></div></td>
+    <td><div class="team-cell" onclick="location.hash='#/manager/${p.a}'">${logo(LB.find(x=>x.userId===p.a)?.photo||LB.find(x=>x.userId===p.a)?.logo,uidName(p.a),34)}<span class="tn">${esc(uidName(p.a))}</span></div></td>
     <td style="color:var(--muted)">owns</td>
-    <td><div class="team-cell" onclick="location.hash='#/manager/${p.b}'">${logo(LB.find(x=>x.userId===p.b)?.logo,uidName(p.b),26)}<span class="tn">${esc(uidName(p.b))}</span></div></td>
+    <td><div class="team-cell" onclick="location.hash='#/manager/${p.b}'">${logo(LB.find(x=>x.userId===p.b)?.photo||LB.find(x=>x.userId===p.b)?.logo,uidName(p.b),34)}<span class="tn">${esc(uidName(p.b))}</span></div></td>
     <td class="num">${p.w}-${p.l}</td>
     <td class="num" style="color:var(--green);font-weight:800">${(p.wp*100).toFixed(0)}%</td>
     <td class="num">${p.pf.toFixed(1)}–${p.pa.toFixed(1)}</td>
@@ -344,7 +353,7 @@ window.showSeries = (a,b)=>{
 
 /* ============ SEASONS ============ */
 function seasons(){
-  return `<h1 class="page">Seasons</h1><p class="sub">Standings, playoff brackets, week-by-week results and drafts for all ${YEARS.length} seasons.</p>
+  return `<h1 class="page">Seasons</h1><p class="sub">Click to see standings, playoff brackets, week-by-week results and drafts for all ${YEARS.length} seasons.</p>
     <div class="season-grid">
     ${YEARS.slice().reverse().map(y=>{const c=L.seasons[y].champion;return `
       <div class="season-card" onclick="location.hash='#/season/${y}'">
@@ -357,6 +366,12 @@ function seasons(){
     </div>`;
 }
 
+const HEADLINES = {
+  2014:"Inaugural Season Controversy!", 2015:"No One Remembers", 2016:"Saldaña the Underdog!",
+  2017:"The Greatest Upset", 2018:"Aaaaaaalvin!", 2019:"De Leon Crowned",
+  2020:"Vedoya Does it Again!", 2021:"January 2nd: Sunday Bloody Sunday", 2022:"Hector Repeats!",
+  2023:"Matt Rules the World", 2024:"Fantasy Defenses Run Wild", 2025:"HOT-DOGS!!!",
+};
 function season(y){
   const s = L.seasons[y]; if(!s) return `<p>No data for ${y}.</p>`;
   const n = s.teams.length;
@@ -364,6 +379,20 @@ function season(y){
   const prev = idx>0?YEARS[idx-1]:null, next = idx<YEARS.length-1?YEARS[idx+1]:null;
   const nav = `${prev?`<span class="btn" onclick="location.hash='#/season/${prev}'">← ${prev}</span>`:''}
     ${next?`<span class="btn" onclick="location.hash='#/season/${next}'">${next} →</span>`:''}`;
+  const npHeadline = HEADLINES[y] || (s.champion ? `${s.champion.manager} Crowned ${y} Champion` : `${y} Season`);
+  const npBody = esc(s.recap||'').split(/\n+/).filter(Boolean).map(p=>`<p>${p}</p>`).join('');
+  const recapHtml = s.recap?`<div class="section-t">Season Recap</div>
+    <div class="newspaper">
+      <div class="np-masthead">
+        <div class="np-rule"></div>
+        <div class="np-title">The ASFM Times</div>
+        <div class="np-sub"><span>Est. 2014</span><span>Monterrey · ${y} Season</span><span>Price: 72 Hot-Dogs</span></div>
+        <div class="np-rule thick"></div>
+      </div>
+      <h2 class="np-headline">${esc(npHeadline)}</h2>
+      <div class="np-byline"><img src="fabiano.png" alt="Michael Fabiano"><span>By <b>Michael Fabiano</b> · Senior Fantasy Insider</span></div>
+      <div class="np-body">${npBody}</div>
+    </div>`:'';
   if(s.partial){
     if(s.third){
       const ppod=(t,cls,medal)=> t?`<div class="pod ${cls}">${shine(logo(t.logo,t.teamName,50))}
@@ -381,7 +410,8 @@ function season(y){
         </div>
         <div class="panel" style="padding:16px 20px">
           <p class="sub" style="margin:0">Detailed data for this season wasn't available from NFL.com — the podium was provided from league memory.</p>
-        </div>`;
+        </div>
+        ${recapHtml}`;
     }
     return `<div class="back" onclick="location.hash='#/seasons'">← All seasons</div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px">
@@ -404,7 +434,8 @@ function season(y){
               <div style="color:var(--muted)">${esc(s.runnerUp.teamName)}</div>
             </div>`:''}
         </div>
-      </div>`;
+      </div>
+      ${recapHtml}`;
   }
   if(brkYear !== String(y)){ brkView = "Championship"; brkYear = String(y); }
   if(standYear !== String(y)){ standView = "final"; standYear = String(y); }
@@ -454,14 +485,32 @@ function season(y){
 
   ${weekly(y)}
 
-  ${s.recap?`<div class="section-t">Season Recap</div>
-    <div class="recap">
-      <img class="byline" src="schefter.svg" alt="Adam Schefter">
-      <div class="rc-body">
-        <div class="rc-by">Adam Schefter <span>· Senior Fantasy Insider</span></div>
-        <div class="rc-txt">${esc(s.recap)}</div>
-      </div>
-    </div>`:''}
+  ${recapHtml}
+  ${+y===2022?`
+  <div class="section-t" style="color:var(--red)">The Punishment</div>
+  <div class="punishment">
+    <div class="redframe"><img src="wings.jpg" alt="The Punishment"></div>
+    <div class="redframe"><video src="wings.mp4" autoplay loop muted playsinline></video></div>
+  </div>`:''}
+  ${+y===2023?`
+  <div class="section-t" style="color:var(--red)">The Punishment</div>
+  <div class="punishment three">
+    <div class="redframe"><img src="pancakes1.jpg" alt="The Punishment"></div>
+    <div class="redframe"><img src="pancakes2.jpg" alt="The Punishment"></div>
+    <div class="redframe full"><img src="pancakes3.jpg" alt="The Punishment"></div>
+  </div>`:''}
+  ${+y===2024?`
+  <div class="section-t" style="color:var(--red)">The Punishment</div>
+  <div class="punishment">
+    <div class="redframe"><img src="miles.jpg" alt="The Punishment"></div>
+    <div class="redframe"><video src="miles.mp4" autoplay loop muted playsinline></video></div>
+  </div>`:''}
+  ${+y===2025?`
+  <div class="section-t" style="color:var(--red)">The Punishment</div>
+  <div class="punishment stacked">
+    <div class="redframe"><video src="hotdog.mp4" autoplay loop muted playsinline></video></div>
+    <div class="redframe"><img src="hotdog.png" alt="The Punishment"></div>
+  </div>`:''}
   `;
 }
 
@@ -503,7 +552,7 @@ function bracket(y){
   const gameHtml = g=>`<div class="game ${isFinal(g)?'champ':''} ${isLoserBowl(g)?'loserbowl':''}">
      ${side(g.t1,g.p1,g.s1,won(g,g.t1))}${side(g.t2,g.p2,g.s2,won(g,g.t2))}</div>`;
   const col = (label,games,i,n)=>{
-    const lbl = label==='The Loser Bowl' ? '<span class="flush">🚽</span> The Loser Bowl' : esc(label);
+    const lbl = label==='The Loser Bowl' ? 'The Loser Bowl<br><span class="flush loserbig">🚽</span>' : esc(label);
     return `<div class="round-col ${i<n-1?'has-conn':''} ${i>0?'recv':''}">
      <div class="rlbl">${lbl}</div>${games.map(gameHtml).join("")}</div>`;};
 
@@ -604,9 +653,9 @@ function stealsSection(){
   const rows = stealView==="all" ? L.steals.allTime : (L.steals.byYear[stealView]||[]);
   const opts = `<option value="all"${stealView==='all'?' selected':''}>All-Time</option>` +
     YEARS.slice().reverse().map(y=>`<option value="${y}"${stealView==String(y)?' selected':''}>${y}</option>`).join("");
-  return `<div class="section-t" id="steals">Draft Steals — Value Over Draft Expectation</div>
+  return `<h2 id="steals" style="font-size:26px;font-weight:800;letter-spacing:-.3px;margin:6px 0 6px">Draft Steals — Value Over Draft Expectation</h2>
     <p class="sub" style="margin-top:-4px">The best value picks in league history, ranked by <b>VODE</b>: a player's started points minus what his draft slot is <i>expected</i> to return.
-    The expectation is built from this league's own history — for any pick, we take the 25 players of the same position drafted closest to that slot across all seasons and average their started points. A late pick who scores far above that positional baseline is the biggest steal, so raw production and how late he was taken both count. Bench weeks don't count toward a player's total.</p>
+    The expectation is built from this league's own history — for any pick, we take the 25 players of the same position drafted closest to that slot across all seasons and average their started points. Bench weeks don't count toward a player's total.</p>
     <div class="toolbar"><span class="lbl">Show</span>
       <select class="sel" onchange="setSteal(this.value)">${opts}</select></div>
     <div class="tbl-wrap"><table><thead><tr>
@@ -631,12 +680,13 @@ function team2uidFromLogo(s){ const e=LB.find(x=>x.name===s.manager); return e?e
 
 /* ============ DRAFTS ============ */
 function drafts(){
-  return `<h1 class="page">Draft History</h1><p class="sub">Pick-by-pick boards for every season, plus the all-time biggest draft steals below.</p>
+  return `<h1 class="page">Draft History</h1>
+    ${stealsSection()}
+    <div class="section-t">Draft Boards by Season</div>
     <div class="grid-cards">
     ${YEARS.slice().reverse().map(y=>`<div class="mcard" onclick="location.hash='#/draft/${y}'" style="justify-content:center;text-align:center">
       <div><div class="mn">${y}</div><div class="ms">${(L.draftBoards[y]||[]).length} picks</div></div></div>`).join("")}
-    </div>
-    ${stealsSection()}`;
+    </div>`;
 }
 function draft(y){
   const board = L.draftBoards[y]||[];
@@ -748,6 +798,7 @@ const REAL_YEARS = YEARS.filter(y=>!L.seasons[y].partial);
 function barChart(rows, grad, fmt){
   const max = Math.max(...rows.map(r=>r.v), 1);
   return `<div class="panel chart-card">${rows.map(r=>`<div class="bar-row">
+    ${r.img?logo(r.img,r.name,32):''}
     <div class="bl">${esc(r.name)}</div>
     <div class="bt"><div class="bf grow" data-w="${Math.max(2,100*r.v/max)}%" style="width:0;background:${grad};color:#0b0e13">${fmt(r.v)}</div></div>
   </div>`).join("")}</div>`;
@@ -796,7 +847,7 @@ function tradeMaster(){
   const rows = L.tradeMaster || [];
   if(!rows.length) return '<div class="panel chart-card"><p class="sub" style="margin:0">No trade data.</p></div>';
   const maxA = Math.max(...rows.map(r=>Math.abs(r.net)),1);
-  return `<p class="sub" style="margin-top:-6px">Net fantasy points a manager's trades produced — points gained from players acquired minus points lost from players sent away (rest-of-season each time). Ranked by all-time total; the per-season average is shown beneath. Trades flagged for injury (a swapped player with 3+ straight zeros) are excluded, same as the Mistakes page.</p>
+  return `<p class="sub" style="margin-top:-6px">Net fantasy points a manager's trades produced — points gained from players acquired minus points lost from players sent away (rest-of-season each time). Ranked by all-time total; the per-season average is shown beneath.</p>
     <div class="panel chart-card">${rows.map(r=>{
       const pos=r.net>=0, pct=50*Math.abs(r.net)/maxA;
       return `<div class="luck-row"><div class="bl">${esc(r.name)}</div>
@@ -814,7 +865,7 @@ function crowns(){
     if(best){ (c[best.uid]||(c[best.uid]={name:best.name,v:0})).v++; }
   });});
   const rows=Object.values(c).sort((a,b)=>b.v-a.v);
-  return `<p class="sub" style="margin-top:-6px">How often each manager posted the single highest score of the week (regular season; 2019 excluded).</p>
+  return `<p class="sub" style="margin-top:-6px">How often each manager posted the single highest score of the week.</p>
     ${barChart(rows,'linear-gradient(90deg,var(--gold-dim),var(--gold))',v=>`${v} 👑`)}`;
 }
 
@@ -824,17 +875,19 @@ function droughts(){
   const LAST=Math.max(...YEARS);
   const set = LB.filter(e=>e.titles>0 || e.yearsList.includes(2025));
   const rows = set.map(e=>{
-    if(e.titles>0){ const last=Math.max(...e.titleYears); return {name:e.name, v:LAST-last, won:true, last}; }
+    const img = e.photo||e.logo;
+    if(e.titles>0){ const last=Math.max(...e.titleYears); return {name:e.name, img, v:LAST-last, won:true, last}; }
     const span = DROUGHT_OVERRIDE[e.userId] || (LAST - Math.min(...e.yearsList) + 1);
-    return {name:e.name, v:span, won:false};
+    return {name:e.name, img, v:span, won:false};
   }).sort((a,b)=>b.v-a.v);
   const max = Math.max(...rows.map(r=>r.v),1);
-  const label = r => r.won ? (r.v===0?'reigning 🏆':`${r.v} yr${r.v===1?'':'s'} · last ${r.last}`) : `${r.v} yr${r.v===1?'':'s'} · last: NEVER`;
-  return `<p class="sub" style="margin-top:-6px">Years since each manager's most recent title. Never-winners are marked in <b style="color:var(--red)">red</b>; past champions' droughts are gray. The reigning champ has no bar.</p>
+  const label = r => r.won ? (r.v===0?'reigning 🏆':`${r.v} yr${r.v===1?'':'s'} · last ${r.last}`) : `${r.v} yr${r.v===1?'':'s'} · NEVER`;
+  return `<p class="sub" style="margin-top:-6px">Years since each manager's most recent title.</p>
     <div class="panel chart-card">${rows.map(r=>{
       const reigning = r.won && r.v===0;
       const bg = !r.won ? 'linear-gradient(90deg,#7a2a2d,var(--red))' : 'linear-gradient(90deg,#2c2c2c,#5a5a5a)';
       return `<div class="bar-row">
+      ${logo(r.img,r.name,32)}
       <div class="bl">${esc(r.name)}</div>
       <div class="bt">${reigning?'':`<div class="bf grow" data-w="${Math.max(2,100*r.v/max)}%" style="width:0;background:${bg}"></div>`}</div>
       <div class="dr-val">${label(r)}</div>
@@ -848,7 +901,7 @@ function averageFinish(){
     <div class="tbl-wrap" style="max-height:none">
       <table><thead><tr><th>#</th><th>Manager</th><th class="num">Avg Finish</th><th class="num">Seasons</th><th class="num">Best</th></tr></thead><tbody>
       ${rows.map((e,i)=>`<tr><td>${rankBadge(i+1,0)}</td>
-        <td><div class="team-cell" onclick="location.hash='#/manager/${e.userId}'">${logo(e.logo,e.name,26)}<span class="tn">${esc(e.name)}</span></div></td>
+        <td><div class="team-cell" onclick="location.hash='#/manager/${e.userId}'">${logo(e.photo||e.logo,e.name,46)}<span class="tn">${esc(e.name)}</span></div></td>
         <td class="num">${e.avgFinish.toFixed(2)}</td><td class="num">${e.seasons}</td><td class="num">${e.bestFinish}</td></tr>`).join("")}
       </tbody></table></div>`;
 }
@@ -861,10 +914,10 @@ function charts(){
     ${barChart(tp,'linear-gradient(90deg,var(--gold-dim),var(--gold))',v=>Math.round(v).toLocaleString())}
     <div class="section-t">Average Finish</div>
     ${averageFinish()}
-    <div class="section-t">Average Points per Game</div>
-    ${barChart(avg,'linear-gradient(90deg,var(--blue),#7db4ff)',v=>v.toFixed(1))}
     <div class="section-t">Weekly Top Scorer Crowns 👑</div>
     ${crowns()}
+    <div class="section-t">Average Points per Game</div>
+    ${barChart(avg,'linear-gradient(90deg,var(--blue),#7db4ff)',v=>v.toFixed(1))}
     <div class="section-t">Championship Droughts</div>
     ${droughts()}
     <div class="section-t">Best Trade Master</div>
@@ -915,38 +968,72 @@ function render(opts){
   animateCounters();
   animateBars();
   attachTilt();
+  initTrophyFx();
 }
 /* grow bars from 0 to their target width */
 function animateBars(){
   const go = () => document.querySelectorAll('.grow').forEach(el => { el.style.width = el.dataset.w; });
   if (window.requestAnimationFrame) requestAnimationFrame(() => requestAnimationFrame(go)); else go();
 }
-/* cursor-follow 3D tilt on champion cards */
+/* cursor-follow 3D tilt + metallic gloss on champion cards */
 function attachTilt(){
   document.querySelectorAll('.trophy, .season-card').forEach(el => {
     el.onmousemove = e => {
       const r = el.getBoundingClientRect();
-      const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
-      el.style.transform = `perspective(650px) rotateY(${px*7}deg) rotateX(${-py*7}deg) translateY(-3px)`;
+      const rx = (e.clientX - r.left) / r.width, ry = (e.clientY - r.top) / r.height;
+      el.style.transform = `perspective(620px) rotateY(${(rx-0.5)*9}deg) rotateX(${-(ry-0.5)*9}deg) translateY(-4px)`;
+      el.style.setProperty('--gx', (rx*100).toFixed(1) + '%');
+      el.style.setProperty('--gy', (ry*100).toFixed(1) + '%');
     };
     el.onmouseleave = () => { el.style.transform = ''; };
   });
 }
-/* count-up animation for stat numbers */
+/* gold confetti burst — fires once when the trophy case enters view */
+let confettiFired = false;
+function confettiBurst(host){
+  const colors = ['#f5c518','#ffe58a','#b8951f','#fff4c2'];
+  const box = document.createElement('div'); box.className = 'confetti';
+  for(let i=0;i<56;i++){
+    const p = document.createElement('i');
+    p.style.left = (Math.random()*100) + '%';
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--x', (Math.random()*2-1).toFixed(2));
+    p.style.setProperty('--r', (Math.random()*720-360).toFixed(0) + 'deg');
+    p.style.animationDelay = (Math.random()*0.25).toFixed(2) + 's';
+    p.style.animationDuration = (1.2 + Math.random()*0.9).toFixed(2) + 's';
+    box.appendChild(p);
+  }
+  host.appendChild(box);
+  setTimeout(() => box.remove(), 2600);
+}
+function initTrophyFx(){
+  const grid = document.querySelector('.trophy-grid');
+  if(!grid || confettiFired) return;
+  if(!('IntersectionObserver' in window)){ confettiFired = true; confettiBurst(grid); return; }
+  const io = new window.IntersectionObserver(ents => {
+    ents.forEach(en => { if(en.isIntersecting && !confettiFired){ confettiFired = true; confettiBurst(grid); io.disconnect(); } });
+  }, {threshold:.3});
+  io.observe(grid);
+}
+/* count-up animation for stat numbers — slower, one at a time for drama */
 function animateCounters(){
   const raf = window.requestAnimationFrame;
   const nowFn = (window.performance && performance.now) ? () => performance.now() : () => Date.now();
-  document.querySelectorAll('.count').forEach(el=>{
+  const dur = 1100;   // per-counter duration (slower)
+  document.querySelectorAll('.count').forEach((el, idx)=>{
     const target = +el.dataset.target || 0;
-    if(!raf){ el.textContent = target.toLocaleString(); return; }
-    const dur = 900, t0 = nowFn();
-    const step = () => {
-      const p = Math.min(1, (nowFn() - t0) / dur);
-      const eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = Math.round(target * eased).toLocaleString();
-      if (p < 1) raf(step);
+    const begin = () => {
+      if(!raf){ el.textContent = target.toLocaleString(); return; }
+      const t0 = nowFn();
+      const step = () => {
+        const p = Math.min(1, (nowFn() - t0) / dur);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(target * eased).toLocaleString();
+        if (p < 1) raf(step);
+      };
+      raf(step);
     };
-    raf(step);
+    setTimeout(begin, idx * dur);   // each starts only after the previous finishes
   });
 }
 window.addEventListener("hashchange", ()=>{ if(window.closeModal) window.closeModal(); render(); });

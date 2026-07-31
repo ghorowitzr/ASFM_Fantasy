@@ -54,6 +54,15 @@ h1.page{font-size:29px;font-weight:800;letter-spacing:-.4px;margin:4px 0 4px}
 .link:hover{text-decoration:underline}
 
 /* ---------- Hall of Fame / home ---------- */
+.hof-top{display:flex;gap:18px;align-items:stretch;margin-bottom:14px;flex-wrap:wrap}
+.hof-photo{flex:1 1 460px;min-width:300px;display:flex}
+.hof-photo .champ-photo-wrap{margin:0;max-width:none;width:100%;display:flex;flex-direction:column;justify-content:center}
+.hof-right{flex:1 1 380px;min-width:300px;display:flex;flex-direction:column;gap:14px}
+.hof-right .hero{flex:1;margin:0}
+.hof-right .stat-row{grid-template-columns:repeat(2,1fr);margin:0}
+.hof-right .stat{padding:20px 22px}
+.hof-right .stat .n{font-size:34px}
+@media(max-width:900px){.hof-right .hero .yr{display:none}}
 .champ-photo-wrap{position:relative;max-width:720px;margin:0 auto 26px;text-align:center}
 .champ-photo-wrap::before{content:"";position:absolute;inset:-40px -10px;z-index:0;pointer-events:none;
   background:radial-gradient(60% 50% at 30% 30%,rgba(245,197,24,.14),transparent 70%),radial-gradient(55% 45% at 75% 70%,rgba(255,8,0,.10),transparent 70%);
@@ -82,7 +91,8 @@ h1.page{font-size:29px;font-weight:800;letter-spacing:-.4px;margin:4px 0 4px}
 .shine:hover::after{animation:shine .85s ease-out}
 @keyframes shine{from{left:-130%}to{left:150%}}
 /* Loser Bowl toilet wobble */
-.flush{display:inline-block;transform-origin:50% 80%;animation:flush 3s ease-in-out infinite}
+.flush{display:inline-block;transform-origin:50% 80%;animation:flush 1.4s ease-in-out infinite}
+.loserbig{font-size:26px;margin-top:5px}
 @keyframes flush{0%,72%,100%{transform:rotate(0)}78%{transform:rotate(-16deg)}84%{transform:rotate(14deg)}90%{transform:rotate(-8deg)}96%{transform:rotate(0)}}
 .hero .crown{font-size:14px;color:var(--gold);font-weight:800;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px}
 .hero .champ-name{font-size:40px;font-weight:900;letter-spacing:-1px;line-height:1.05}
@@ -95,10 +105,36 @@ h1.page{font-size:29px;font-weight:800;letter-spacing:-.4px;margin:4px 0 4px}
 .stat .n{font-size:30px;font-weight:850;letter-spacing:-1px}
 .stat .l{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.8px;margin-top:2px}
 
-.trophy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
-.trophy{position:relative;background:linear-gradient(180deg,var(--panel) 0%,var(--bg2) 100%);border:1px solid var(--line);border-radius:var(--r);padding:18px;cursor:pointer;transition:.18s;overflow:hidden}
-.trophy:hover{transform:translateY(-3px);border-color:var(--gold-dim);box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 0 1px rgba(245,197,24,.35),0 0 18px rgba(245,197,24,.18)}
-.trophy .ty{position:absolute;right:14px;top:12px;font-weight:800;color:var(--muted2);font-size:13px}
+.ttrophies{line-height:0;display:inline-flex;align-items:center;gap:3px}
+.ttrophy{height:30px;width:auto;display:inline-block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.trophy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;position:relative}
+/* gold confetti burst */
+.confetti{position:absolute;inset:-16px 0 0;overflow:hidden;pointer-events:none;z-index:20}
+.confetti i{position:absolute;top:-18px;width:8px;height:13px;border-radius:1px;opacity:.95;
+  animation-name:confettiFall;animation-timing-function:cubic-bezier(.3,.6,.5,1);animation-fill-mode:forwards}
+@keyframes confettiFall{to{transform:translate(calc(var(--x)*180px),640px) rotate(var(--r));opacity:0}}
+.trophy{position:relative;overflow:hidden;border:1.5px solid transparent;border-radius:var(--r);padding:18px;cursor:pointer;transition:transform .18s,box-shadow .18s;
+  background:linear-gradient(180deg,#17140c,#100e08) padding-box,linear-gradient(135deg,#ffe58a,#8a6a14 52%,#d9b23a) border-box;
+  box-shadow:0 6px 22px rgba(0,0,0,.55),0 0 20px rgba(245,197,24,.05)}
+.trophy:hover{box-shadow:0 16px 40px rgba(0,0,0,.6),0 0 30px rgba(245,197,24,.24)}
+/* full-card gold shimmer sweep on hover */
+.trophy::before{content:"";position:absolute;top:0;left:-140%;width:55%;height:100%;transform:skewX(-20deg);z-index:2;pointer-events:none;
+  background:linear-gradient(105deg,transparent,rgba(255,244,200,.4),transparent)}
+.trophy:hover::before{animation:cardShine .85s ease-out}
+@keyframes cardShine{from{left:-140%}to{left:170%}}
+/* cursor-follow metallic gloss */
+.trophy .gloss{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(170px circle at var(--gx,50%) var(--gy,0%),rgba(255,255,255,.15),transparent 62%)}
+.trophy:hover .gloss{opacity:1}
+/* corner CHAMPION ribbon */
+.trophy .champ-ribbon{position:absolute;top:14px;left:-34px;transform:rotate(-45deg);z-index:3;
+  background:linear-gradient(90deg,#b8951f,#ffe58a,#b8951f);color:#241a04;font-size:8.5px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;
+  padding:3px 40px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+/* staggered fade + pop for the trophy case on page load */
+.pop-stagger{animation:trophyPop .5s cubic-bezier(.2,.75,.3,1) backwards}
+@keyframes trophyPop{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+.trophy .ty{position:absolute;right:14px;top:12px;font-weight:800;color:var(--gold);font-size:14px;z-index:3}
+.trophy .tn,.trophy .tt,.trophy .rec,.trophy .tro{position:relative;z-index:2}
 .trophy .tro{font-size:22px;margin-bottom:8px}
 .trophy img{width:56px;height:56px;border-radius:12px;border:2px solid var(--gold);margin-bottom:12px}
 .trophy .tn{font-weight:800;font-size:16px;line-height:1.2}
@@ -235,8 +271,10 @@ table.matrix td .cell:hover{outline:2px solid var(--blue)}
 
 /* ---------- record book ---------- */
 .rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
-.rec-card h3{margin:0;padding:14px 16px;font-size:14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
-.rec-card h3 .ic{font-size:16px}
+.rec-card h3{margin:10px 10px 4px;padding:11px 14px;font-size:16.5px;font-weight:800;letter-spacing:.2px;
+  border:1px solid var(--gold-dim);border-radius:9px;background:linear-gradient(180deg,rgba(245,197,24,.10),rgba(245,197,24,.02));
+  color:var(--text);display:flex;align-items:center;gap:9px}
+.rec-card h3 .ic{font-size:19px}
 .rec-list{padding:6px 0}
 .rec-item{display:flex;align-items:center;gap:11px;padding:9px 16px}
 .rec-item:hover{background:var(--panel)}
@@ -337,6 +375,38 @@ table.matrix td .cell:hover{outline:2px solid var(--blue)}
 .recap .rc-by span{color:var(--muted2);font-weight:600;letter-spacing:.3px}
 .recap .rc-txt{font-size:15.5px;line-height:1.7;color:#dce3ee}
 .recap .rc-txt::first-letter{font-size:32px;font-weight:900;color:var(--gold);float:left;line-height:.9;margin:5px 9px 0 0}
+
+/* ---------- the punishment (red rotating-border frames) ---------- */
+.punishment{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+.redframe{position:relative;border-radius:16px;padding:3px;overflow:hidden;background:#0e0e0e;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.redframe::before{content:"";position:absolute;top:50%;left:50%;width:220%;height:220%;
+  background:conic-gradient(from 0deg,transparent 0deg,rgba(229,72,77,.12) 50deg,var(--red) 90deg,#ff9ea1 105deg,var(--red) 120deg,rgba(229,72,77,.12) 160deg,transparent 210deg,transparent 360deg);
+  animation:redspin 5s linear infinite}
+.redframe img,.redframe video{position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:cover;border-radius:13px}
+@keyframes redspin{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+.punishment.three .full{grid-column:1 / -1}
+.punishment.three .redframe img{max-height:520px}
+.punishment.stacked{grid-template-columns:1fr;max-width:640px;margin:0 auto}
+.punishment.stacked .redframe img,.punishment.stacked .redframe video{height:auto;object-fit:contain}
+@media(max-width:640px){.punishment{grid-template-columns:1fr}}
+
+/* ---------- newspaper recap ---------- */
+.newspaper{background:#f3efe3;color:#1a1712;border:1px solid #c9c2ae;border-radius:4px;padding:26px 32px 30px;margin-top:8px;
+  box-shadow:0 12px 44px rgba(0,0,0,.55);font-family:'PT Serif',Georgia,serif}
+.np-masthead{text-align:center}
+.np-rule{border-top:2px solid #1a1712}
+.np-rule.thick{border-top:4px double #1a1712;margin-top:5px}
+.np-title{font-family:'Playfair Display','PT Serif',serif;font-weight:900;font-size:clamp(34px,6vw,52px);line-height:1;letter-spacing:.5px;margin:6px 0}
+.np-sub{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#4a4436;margin:2px 2px 0}
+.np-headline{font-family:'Playfair Display',serif;font-weight:800;font-size:clamp(24px,4vw,34px);line-height:1.12;text-align:center;margin:20px 0 10px;color:#141210}
+.np-byline{display:flex;align-items:center;justify-content:center;gap:12px;border-top:1px solid #cfc8b4;border-bottom:1px solid #cfc8b4;
+  padding:11px 0;margin:0 0 18px;font-size:16px;letter-spacing:.4px;color:#3a3428}
+.np-byline b{font-family:'Playfair Display',serif;font-weight:800;font-size:20px;color:#141210}
+.np-byline img{width:52px;height:52px;border-radius:50%;border:2px solid #2a2620;filter:sepia(.35) contrast(1.05)}
+.np-body{columns:2;column-gap:32px;column-rule:1px solid #d3ccbb}
+.np-body p{margin:0 0 13px;font-size:15.5px;line-height:1.62;text-align:justify;hyphens:auto}
+.np-body p:first-of-type::first-letter{font-family:'Playfair Display',serif;font-size:56px;font-weight:900;float:left;line-height:.72;margin:6px 9px 0 0;color:#1a1712}
+@media(max-width:700px){.np-body{columns:1}}
 
 /* ---------- misc ---------- */
 .grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 66" width="40" height="66">
+  <defs>
+    <linearGradient id="silL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e2e5e8"/><stop offset="1" stop-color="#c2c7cc"/>
+    </linearGradient>
+    <linearGradient id="silR" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b4bac0"/><stop offset="1" stop-color="#8f959c"/>
+    </linearGradient>
+  </defs>
+  <!-- faceted blue top: left + right facets -->
+  <polygon points="10,5 20,5 20,20 11.9,20" fill="#2a54b4"/>
+  <polygon points="20,5 30,5 28.1,20 20,20" fill="#1c3c8c"/>
+  <!-- little NFL-shield hint -->
+  <polygon points="20,7 22,8 22,10.5 20,12 18,10.5 18,8" fill="#f2f4f8"/>
+  <!-- silver tapered body: left + right facets with a center ridge -->
+  <polygon points="11.9,20 20,20 20,49 15.3,49" fill="url(#silL)"/>
+  <polygon points="20,20 28.1,20 24.7,49 20,49" fill="url(#silR)"/>
+  <!-- white collar -->
+  <polygon points="13.6,49 26.4,49 27.4,53.5 12.6,53.5" fill="#eef0f2"/>
+  <!-- blue CHAMPION band -->
+  <polygon points="12,53.5 28,53.5 29,58.5 11,58.5" fill="#1c3c8c"/>
+  <polygon points="12,53.5 28,53.5 27.6,55 12.4,55" fill="#2a54b4"/>
+  <!-- dark base plinth -->
+  <polygon points="8,58.5 32,58.5 34,63 30,66 10,66 6,63" fill="#191919"/>
+  <polygon points="8,58.5 32,58.5 34,63 6,63" fill="#242424"/>
+  <!-- name plate -->
+  <rect x="15" y="60.4" width="10" height="3.6" rx="0.5" fill="#c2c7cc"/>
+</svg>

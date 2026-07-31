@@ -519,7 +519,7 @@ let standView = "final", standYear = null;
 window.setStand = v => { standView = v; render({keepScroll:true}); };
 function standings(y){
   const s = L.seasons[y]; const n = s.teams.length;
-  const cell = t => `<td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,30)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)}</div></div></div></td>`;
+  const cell = t => `<td><div class="team-cell" title="View end-of-season roster" onclick="showRoster('${y}','${t.teamId}')">${logo(t.logo,t.teamName,30)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)}</div></div></div></td>`;
   if(standView==='regular'){
     const teams = s.teams.slice().sort((a,b)=>(a.regRank||99)-(b.regRank||99));
     return `<p class="sub" style="margin-top:-4px">Where teams finished the regular season, before the playoffs.</p>
@@ -549,7 +549,7 @@ function bracket(y){
      <span class="gnm">${esc(t.manager)}</span><span class="gp">${p!=null?p.toFixed(1):''}</span></div>`;
   const isFinal = g => g.roundLabel==='Fantasy Super Bowl' || g.roundLabel==='Championship';
   const isLoserBowl = g => /11th Place/.test(g.roundLabel||'');
-  const gameHtml = g=>`<div class="game ${isFinal(g)?'champ':''} ${isLoserBowl(g)?'loserbowl':''}">
+  const gameHtml = g=>`<div class="game ${isFinal(g)?'champ':''} ${isLoserBowl(g)?'loserbowl':''}" ${g.matchupId?`onclick="showMatchup('${y}','${g.matchupId}')" style="cursor:pointer"`:''}>
      ${side(g.t1,g.p1,g.s1,won(g,g.t1))}${side(g.t2,g.p2,g.s2,won(g,g.t2))}</div>`;
   const col = (label,games,i,n)=>{
     const lbl = label==='The Loser Bowl' ? 'The Loser Bowl<br><span class="flush loserbig">🚽</span>' : esc(label);
@@ -607,7 +607,7 @@ function weekly(y){
   return `<div class="section-t" id="weekly">Week-by-Week</div>
     <div class="week-tabs">${weeks.map(w=>`<button class="${w===weekSel?'active':''}" onclick="setWeek(${w})">${w}</button>`).join("")}</div>
     <div class="week-games">
-      ${games.map(g=>{const w1=g.p1>=g.p2;return `<div class="wk-game">${side(g.t1,g.p1,w1)}${side(g.t2,g.p2,!w1&&g.p2>g.p1)}</div>`;}).join("")}
+      ${games.map(g=>{const w1=g.p1>=g.p2;return `<div class="wk-game"${g.matchupId?` onclick="showMatchup('${y}','${g.matchupId}')" style="cursor:pointer"`:''}>${side(g.t1,g.p1,w1)}${side(g.t2,g.p2,!w1&&g.p2>g.p1)}</div>`;}).join("")}
     </div>`;
 }
 
@@ -925,15 +925,69 @@ function charts(){
 }
 
 /* ============ MODAL ============ */
-function openModal(html){
+function openModal(html, maxw){
   let m = document.getElementById("modal");
   if(!m){ m=document.createElement("div"); m.id="modal"; document.body.appendChild(m); }
   m.style.cssText="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px";
-  m.innerHTML=`<div class="panel" style="max-width:640px;width:100%;padding:20px;position:relative;max-height:86vh;overflow:auto">
+  m.innerHTML=`<div class="panel" style="max-width:${maxw||640}px;width:100%;padding:20px;position:relative;max-height:86vh;overflow:auto">
      <div style="position:absolute;right:14px;top:12px;cursor:pointer;color:var(--muted);font-size:20px;font-weight:800" onclick="closeModal()">×</div>${html}</div>`;
   m.onclick=e=>{ if(e.target===m) closeModal(); };
 }
 window.closeModal = ()=>{ const m=document.getElementById("modal"); if(m) m.remove(); };
+
+/* end-of-season roster popup */
+window.showRoster = (y, tid)=>{
+  const s = L.seasons[y]; if(!s) return;
+  const t = s.teams.find(x=>x.teamId===tid) || {};
+  const r = (L.rosters[y]||{})[tid];
+  if(!r){ openModal(`<div style="padding:6px">No roster data for this team.</div>`); return; }
+  const slotClass = p => ['QB','RB','WR','TE','K','DEF'].includes(p.slot) ? p.slot : 'FLEX';
+  const row = p => `<div class="rl-row">
+     <span class="pos ${slotClass(p)} rl-slot">${esc(p.slot)}</span>
+     <span class="rl-name">${esc(p.name)}<span class="rl-team">${esc(p.nflTeam)}</span></span>
+     <span class="rl-pts">${p.pts.toFixed(1)}</span></div>`;
+  const startTot = r.starters.reduce((a,p)=>a+p.pts,0);
+  const sec = (title, arr) => arr.length ? `<div class="rl-head">${title}</div>${arr.map(row).join("")}` : '';
+  openModal(`
+    <div class="rl-top">
+      ${logo(t.logo,t.teamName,44)}
+      <div style="flex:1;min-width:0">
+        <div class="rl-team-name">${esc(t.teamName||'')}</div>
+        <div class="rl-mgr"><span class="link" onclick="closeModal();location.hash='#/manager/${t.userId}'">${esc(t.manager||'')}</span> · ${y} · final #${t.rank}</div>
+      </div>
+      <div class="rl-startpts"><span>${startTot.toFixed(1)}</span><small>starter pts</small></div>
+    </div>
+    ${sec('Starters', r.starters)}
+    ${sec('Bench', r.bench)}
+    ${sec('IR', r.ir)}`);
+};
+
+/* head-to-head matchup lineup popup */
+window.showMatchup = (y, mid)=>{
+  const lu = (L.matchupLineups||{})[mid]; if(!lu) return;
+  const parts = String(mid).split('-');
+  const ids = [parts[2], parts[3]].filter(t=>lu[t]);
+  if(ids.length < 2){ openModal(`<div style="padding:6px">No lineup data for this matchup.</div>`); return; }
+  const slotClass = s => ['QB','RB','WR','TE','K','DEF'].includes(s) ? s : 'FLEX';
+  const prow = p => `<div class="rl-row"><span class="pos ${slotClass(p.s)} rl-slot">${esc(p.s)}</span>
+     <span class="rl-name">${esc(p.n)}<span class="rl-team">${esc(p.t)}</span></span>
+     <span class="rl-pts">${(p.p||0).toFixed(1)}</span></div>`;
+  const totOf = tid => (lu[tid].st||[]).reduce((a,p)=>a+(p.p||0),0);
+  const t0 = totOf(ids[0]), t1 = totOf(ids[1]);
+  const col = (tid, tot, win) => {
+    const t = (L.seasons[y].teams.find(x=>x.teamId===tid)) || {};
+    const st = lu[tid].st||[], bn = lu[tid].bn||[];
+    return `<div class="mu-col ${win?'win':''}">
+      <div class="mu-head">${logo(t.logo,t.teamName,32)}<div style="flex:1;min-width:0">
+        <div class="mu-team">${esc(t.teamName||'')}</div><div class="mu-mgr">${esc(t.manager||'')}</div></div>
+        <div class="mu-tot">${tot.toFixed(1)}</div></div>
+      ${st.map(prow).join('')}
+      ${bn.length?`<div class="rl-head">Bench</div>${bn.map(prow).join('')}`:''}
+    </div>`;
+  };
+  openModal(`<div class="mu-title">${y} · Week ${parts[1]} Matchup</div>
+    <div class="mu-wrap">${col(ids[0],t0,t0>=t1)}${col(ids[1],t1,t1>t0)}</div>`, 820);
+};
 
 /* ============ ROUTER ============ */
 function render(opts){

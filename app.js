@@ -658,12 +658,12 @@ function stealsSection(){
     stealYears.map(y=>`<option value="${y}"${stealView==String(y)?' selected':''}>${y}</option>`).join("");
   return `<h2 id="steals" style="font-size:26px;font-weight:800;letter-spacing:-.3px;margin:6px 0 6px">Draft Steals — Value Over Draft Expectation</h2>
     <p class="sub" style="margin-top:-4px">The best value picks in league history, ranked by <b>VODE</b>: a player's started points minus what his draft slot is <i>expected</i> to return.
-    The expectation is built from this league's own history — for any pick, we take the 25 players of the same position drafted closest to that slot across all seasons and average their started points. Bench weeks don't count toward a player's total.
+    The expectation is built from this league's own history — for any pick, we take the 40 players of the same position drafted closest to that slot across all seasons and average their started points. Bench weeks don't count toward a player's total.
     All point totals are <b>adjusted to a common 1&#8209;PPR scale</b> (2017 &amp; 2023 were half&#8209;PPR, 2016 was standard) so pass&#8209;catchers from different eras compare fairly.</p>
     <div class="toolbar"><span class="lbl">Show</span>
       <select class="sel" onchange="setSteal(this.value)">${opts}</select></div>
     <div class="tbl-wrap"><table><thead><tr>
-      <th>#</th><th>Player</th><th class="num">Drafted</th><th class="num">Finished</th><th class="num">Started Pts <span style="color:var(--muted2);font-weight:400">(1-PPR)</span></th><th class="num">Exp. Pts</th><th class="num">VODE</th><th>Drafted by</th>${stealView==='all'?'<th class="num">Year</th>':''}
+      <th>#</th><th>Player</th><th class="num">Drafted</th><th class="num">Finished</th><th class="num">Started Pts</th><th class="num">Exp. Pts</th><th class="num">VODE</th><th>Drafted by</th>${stealView==='all'?'<th class="num">Year</th>':''}
     </tr></thead><tbody>
     ${rows.map((s,i)=>`<tr>
       <td class="mono" style="color:var(--muted2)">${i+1}</td>

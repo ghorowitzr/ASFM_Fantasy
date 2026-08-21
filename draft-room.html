@@ -1,0 +1,279 @@
+<title>ASFM Draft Room</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --ground:#f3eee4; --panel:#fbf8f2; --panel-2:#f6f1e7; --edge:#e3d9c7;
+    --ink:#20242c; --ink-soft:#4e545f; --ink-faint:#7b8290;
+    --accent:#c2410c; --accent-2:#e2872f; --gold:#a97a1f;
+    --rb:#166534; --rb-bg:#dcefdd; --wr:#1d4ed8; --wr-bg:#dce6fb;
+    --te:#7c2d92; --te-bg:#eedcf4; --qb:#b45309; --qb-bg:#f6e7cd;
+    --def:#556072; --def-bg:#e4e8ee; --k:#9f1239; --k-bg:#f5d9e0; --unk:#9aa0ab; --unk-bg:#e8e4da;
+    --rule:#d8ccb8; --shadow:0 1px 0 rgba(0,0,0,.04),0 16px 38px -28px rgba(40,30,10,.5);
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --ground:#101319; --panel:#181c24; --panel-2:#1e232c; --edge:#2a303b;
+    --ink:#eef1f5; --ink-soft:#b1bac6; --ink-faint:#7d8797;
+    --accent:#f97316; --accent-2:#e0913c; --gold:#d4a94a;
+    --rb:#4ade80; --rb-bg:#12321f; --wr:#7aa2f7; --wr-bg:#16233f;
+    --te:#d29be6; --te-bg:#2c1837; --qb:#e0b155; --qb-bg:#33280f;
+    --def:#9aa7b8; --def-bg:#222932; --k:#f0779a; --k-bg:#3a1522; --unk:#6b7280; --unk-bg:#20252e;
+    --rule:#2b313c; --shadow:0 1px 0 rgba(0,0,0,.3),0 22px 46px -30px rgba(0,0,0,.9);
+  }}
+  :root[data-theme="dark"]{
+    --ground:#101319; --panel:#181c24; --panel-2:#1e232c; --edge:#2a303b;
+    --ink:#eef1f5; --ink-soft:#b1bac6; --ink-faint:#7d8797;
+    --accent:#f97316; --accent-2:#e0913c; --gold:#d4a94a;
+    --rb:#4ade80; --rb-bg:#12321f; --wr:#7aa2f7; --wr-bg:#16233f;
+    --te:#d29be6; --te-bg:#2c1837; --qb:#e0b155; --qb-bg:#33280f;
+    --def:#9aa7b8; --def-bg:#222932; --k:#f0779a; --k-bg:#3a1522; --unk:#6b7280; --unk-bg:#20252e;
+    --rule:#2b313c; --shadow:0 1px 0 rgba(0,0,0,.3),0 22px 46px -30px rgba(0,0,0,.9);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--ground);color:var(--ink);font-family:"Newsreader",Georgia,serif;font-size:18px;line-height:1.6}
+  .wrap{max-width:960px;margin:0 auto;padding:0 22px 90px}
+  ::selection{background:var(--accent-2);color:#fff}
+  .mono{font-family:"IBM Plex Mono",monospace}
+
+  /* masthead */
+  header.top{padding:40px 0 26px;border-bottom:3px solid var(--ink)}
+  .kick{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--accent);font-weight:600;display:flex;gap:.7em;align-items:center;flex-wrap:wrap}
+  .kick .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  h1{font-family:"Oswald",sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(2.4rem,7vw,4rem);line-height:.94;letter-spacing:-.01em;margin:.2em 0 .12em;text-wrap:balance}
+  .lede{font-size:clamp(1.05rem,2.3vw,1.25rem);color:var(--ink-soft);max-width:56ch;margin:.4em 0 0;font-style:italic}
+  .metabar{display:flex;flex-wrap:wrap;gap:20px;margin-top:20px;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-faint);letter-spacing:.04em}
+  .metabar b{color:var(--ink);font-weight:600}
+
+  /* index grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:15px;margin-top:30px}
+  .card{position:relative;text-align:left;background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:19px 19px 17px;box-shadow:var(--shadow);cursor:pointer;font:inherit;color:inherit;transition:transform .13s ease,border-color .13s ease}
+  .card:hover,.card:focus-visible{transform:translateY(-3px);border-color:var(--accent-2);outline:none}
+  .card:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+  .card .nm{font-family:"Oswald",sans-serif;font-weight:600;text-transform:uppercase;font-size:1.4rem;letter-spacing:.01em;line-height:1}
+  .card .tm{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--ink-faint);margin-top:5px;letter-spacing:.02em}
+  .card .tag{color:var(--accent);font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-top:12px}
+  .card .cardsig{font-size:14.5px;color:var(--ink-soft);line-height:1.42;margin-top:7px}
+  .card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-faint)}
+  .lean{display:inline-flex;height:7px;width:70px;border-radius:4px;overflow:hidden;vertical-align:middle;border:1px solid var(--edge)}
+  .lean i{display:block;height:100%}
+  .lean .lr{background:var(--rb)} .lean .lw{background:var(--wr)}
+  .arrow{color:var(--accent);font-weight:600}
+
+  /* dossier */
+  .back{margin:26px 0 0;background:none;border:none;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);cursor:pointer;font-weight:600;display:inline-flex;gap:7px;align-items:center;padding:6px 0}
+  .back:hover{text-decoration:underline}
+  .dhead{padding:14px 0 8px;border-bottom:3px solid var(--ink)}
+  .dhead .tag{color:var(--accent);font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.18em}
+  .dhead h2{font-family:"Oswald",sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(2.2rem,6vw,3.4rem);line-height:.95;margin:.14em 0 .05em;letter-spacing:-.01em}
+  .dhead .tm{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--ink-faint)}
+  .dsig{font-size:clamp(1.08rem,2.3vw,1.32rem);line-height:1.5;color:var(--ink);margin:18px 0 0;max-width:60ch;font-weight:500}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin:26px 0 6px}
+  .stat{background:var(--panel);border:1px solid var(--edge);border-radius:11px;padding:15px 15px 13px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+  .stat .big{font-family:"Oswald",sans-serif;font-weight:700;font-size:1.95rem;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+  .stat .big .u{font-size:.7rem;color:var(--ink-faint);font-weight:500;margin-left:.2em}
+  .stat .lab{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-top:8px;line-height:1.35}
+
+  section.blk{padding-top:40px}
+  h3.sec{font-family:"Oswald",sans-serif;font-weight:600;text-transform:uppercase;font-size:1rem;letter-spacing:.14em;display:flex;align-items:center;gap:13px;margin:0 0 16px}
+  h3.sec .n{font-family:"IBM Plex Mono",monospace;font-size:.78rem;color:var(--accent);font-weight:600}
+  h3.sec::after{content:"";flex:1;height:1px;background:var(--rule)}
+  .blk p{margin:0 0 1em;max-width:68ch}
+  .blk p em{font-style:italic;color:var(--ink)}
+
+  /* position board */
+  .boardwrap{overflow-x:auto;border:1px solid var(--edge);border-radius:12px;background:var(--panel);box-shadow:var(--shadow)}
+  table.board{border-collapse:collapse;width:100%;font-family:"IBM Plex Mono",monospace;font-size:11.5px;min-width:640px}
+  table.board th,table.board td{padding:0;text-align:center}
+  table.board thead th{color:var(--ink-faint);font-weight:600;font-size:10px;letter-spacing:.04em;padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+  table.board tbody td.yr{color:var(--ink);font-weight:600;text-align:left;padding-left:14px;white-space:nowrap;border-right:1px solid var(--rule)}
+  table.board tbody th.yr{color:var(--ink);font-weight:600;text-align:left;padding:0 14px;white-space:nowrap;border-right:1px solid var(--rule);font-size:11.5px}
+  table.board tbody tr:not(:last-child) td,table.board tbody tr:not(:last-child) th{border-bottom:1px solid var(--rule)}
+  .cell{display:block;margin:4px 3px;padding:5px 0;border-radius:5px;font-weight:600;font-size:10.5px}
+  .cell.RB{color:var(--rb);background:var(--rb-bg)} .cell.WR{color:var(--wr);background:var(--wr-bg)}
+  .cell.TE{color:var(--te);background:var(--te-bg)} .cell.QB{color:var(--qb);background:var(--qb-bg)}
+  .cell.DEF{color:var(--def);background:var(--def-bg)} .cell.K{color:var(--k);background:var(--k-bg)}
+  .cell.u{color:var(--unk);background:var(--unk-bg)}
+  .boardnote{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-faint);margin:10px 2px 0;display:flex;flex-wrap:wrap;gap:7px 14px;align-items:center}
+  .lgc{display:inline-flex;align-items:center;gap:5px}
+  .lgc i{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .lgc.RB i{background:var(--rb)} .lgc.WR i{background:var(--wr)} .lgc.TE i{background:var(--te)}
+  .lgc.QB i{background:var(--qb)} .lgc.DEF i{background:var(--def)} .lgc.K i{background:var(--k)}
+
+  /* share bar */
+  .share{display:flex;height:32px;border-radius:8px;overflow:hidden;border:1px solid var(--edge);margin:2px 0}
+  .share span{display:flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:600;color:#fff;min-width:0}
+  .sh-WR{background:var(--wr)} .sh-RB{background:var(--rb)} .sh-TE{background:var(--te)} .sh-QB{background:var(--qb)} .sh-DEF{background:var(--def)} .sh-K{background:var(--k)} .sh-u{background:var(--unk)}
+
+  /* guys */
+  .guys{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px}
+  .guy{display:flex;align-items:center;gap:11px;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 13px}
+  .guy .c{font-family:"Oswald",sans-serif;font-weight:700;font-size:1.25rem;color:var(--accent);min-width:30px;line-height:1}
+  .guy .g{font-size:15px;line-height:1.2}
+  .guy .g em{display:block;font-style:normal;font-family:"IBM Plex Mono",monospace;font-size:10px;color:var(--ink-faint);letter-spacing:.03em;margin-top:2px}
+  .pchip{display:inline-block;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:9.5px;padding:1px 5px;border-radius:4px;margin-left:5px;vertical-align:middle}
+  .p-RB{color:var(--rb);background:var(--rb-bg)} .p-WR{color:var(--wr);background:var(--wr-bg)} .p-TE{color:var(--te);background:var(--te-bg)} .p-QB{color:var(--qb);background:var(--qb-bg)} .p-DEF{color:var(--def);background:var(--def-bg)} .p-K{color:var(--k);background:var(--k-bg)}
+
+  /* plan */
+  .plan{display:grid;gap:10px}
+  .plan .pc{background:var(--panel);border:1px solid var(--edge);border-left:3px solid var(--gold);border-radius:0 11px 11px 0;padding:13px 17px;font-size:16px;color:var(--ink-soft);line-height:1.5;display:flex;gap:13px}
+  .plan .pc .num{font-family:"Oswald",sans-serif;font-weight:700;color:var(--gold);font-size:1.05rem;line-height:1.35;min-width:20px}
+  .foot{margin-top:56px;padding-top:20px;border-top:1px solid var(--rule);font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-faint);line-height:1.7}
+  [hidden]{display:none!important}
+  @media (max-width:560px){body{font-size:16.5px}}
+  @media (prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="kick"><span class="dot"></span> ASFM League &middot; Draft Scouting <span class="dot"></span> 2026 Prep</div>
+    <h1>The Draft Room</h1>
+    <p class="lede">Ten years of draft history, read one manager at a time. What each person actually does with an early pick, when they'll spend on a quarterback or tight end, the players they can't quit &mdash; and how to draft against them.</p>
+    <div class="metabar">
+      <span><b>12</b> managers</span>
+      <span><b>2016&ndash;2025</b></span>
+      <span><b>1,300+</b> picks analyzed</span>
+      <span><b>12-team</b> league</span>
+    </div>
+  </header>
+
+  <main id="index"></main>
+  <article id="dossier" hidden></article>
+
+  <div class="foot" id="globalfoot">
+    Built from scraped ASFM draft history &middot; 2016&ndash;2025. Positions derived from in-season starter slots; a handful of never-started players are classified by known NFL position or shown as <span class="mono">&mdash;</span>. Round-1 and RB-vs-WR leans count a manager's own opening picks; &ldquo;first eight rounds&rdquo; windows and averages use each manager's own draft history. Tendencies describe past behavior, not guarantees.
+  </div>
+</div>
+
+<script>const LEAGUE={"order":["12483028","9021082","12455728","5822782","9017621","9453262","14491182","27058254","9378328","10520169","33095859","35264419"],"m":{"9378328":{"name":"Alberto","team":"JT Train","years":[2022,2023,2024,2025],"n":4,"total":58,"rb_first":4,"wr_first":0,"te_in8":3,"qb_in8":4,"te_avg":7.2,"qb_avg":5.8,"share":{"RB":17,"WR":23,"TE":4,"QB":5,"K":4,"DEF":4,"?":1},"r1":{"RB":4},"peryear":{"2022":["RB","WR","RB","TE","WR","WR","WR","QB","RB","RB","WR","RB","K","DEF","?"],"2023":["RB","RB","QB","WR","WR","WR","TE","WR","RB","WR","RB","WR","K","DEF","QB"],"2024":["RB","WR","WR","RB","WR","QB","WR","RB","WR","RB","TE","WR","K","DEF","WR"],"2025":["RB","RB","WR","WR","WR","QB","TE","WR","WR","RB","RB","K","DEF"]},"repeats":[{"player":"Tyreek Hill","pos":"WR","n":2},{"player":"Jerry Jeudy","pos":"WR","n":2},{"player":"Nick Chubb","pos":"RB","n":2},{"player":"Jameson Williams","pos":"WR","n":2},{"player":"New England Patriots","pos":"DEF","n":2}],"tag":"The aggressive front-runner","sig":"Alberto opens on a running back without fail, then \u2014 unlike most of the league \u2014 attacks quarterback early too, building a strong spine before filling in receivers.","rbwr":"No ambiguity here: Alberto takes a running back with his first pick in all four of his drafts, and his first back beats his first receiver to the board every single time. Wide receiver is still his highest-volume position by raw count, but the identity is RB-first, every year.","te":"Middle of the road. Alberto gets his first tight end by Round 8 in three of four drafts (average Round 7.2) \u2014 not a premium priority, but not a punt either. He'll take one when the value lines up rather than forcing it.","qb":"Here's what separates Alberto from the field: he does <em>not</em> wait on quarterback. His first QB is off the board by Round 8 in all four drafts, at an average of Round 5.8 \u2014 he grabbed one as early as Round 3 in 2023. If you're used to elite QBs sliding in this league, Alberto is the reason one might not.","plan":["Expect him to take a back first \u2014 if a top RB is your plan too, you're racing him in Round 1.","Don't count on an elite quarterback falling. Alberto is one of the few who'll spend an early pick there, so grab yours before he does if you want the tier.","He spreads his roster fairly evenly \u2014 no single position he over-hoards to exploit.","Small sample (4 drafts), so treat these as strong leans rather than iron laws."]},"33095859":{"name":"Mateo","team":"DEPORTIVO VEDOYA","years":[2023,2024,2025],"n":3,"total":43,"rb_first":1,"wr_first":2,"te_in8":3,"qb_in8":1,"te_avg":6.3,"qb_avg":11.7,"share":{"RB":17,"WR":16,"TE":3,"QB":3,"DEF":2,"K":1,"?":1},"r1":{"RB":1,"WR":2},"peryear":{"2023":["RB","RB","WR","WR","TE","WR","QB","RB","WR","RB","WR","RB","WR","DEF","K"],"2024":["WR","WR","RB","RB","WR","RB","TE","RB","RB","WR","WR","RB","WR","DEF","QB"],"2025":["WR","WR","RB","RB","WR","RB","TE","RB","WR","RB","RB","?","QB"]},"repeats":[{"player":"Drake London","pos":"WR","n":3},{"player":"Mike Williams","pos":"WR","n":2},{"player":"Evan Engram","pos":"TE","n":2}],"tag":"The Drake London devotee","sig":"Mateo opens on receivers, invests in a tight end by mid-draft, and waits longer on quarterback than almost anyone \u2014 then loads up on running back depth late.","rbwr":"Mateo leans wide receiver to start \u2014 his first pick has been a WR in two of three drafts, and his opening receiver beats his opening back to the board more often than not. That said, running back is his most-drafted position overall (nearly six a draft), so the early WR gives way to heavy RB accumulation as the draft rolls on.","te":"A genuine priority. Mateo has his first tight end by Round 8 in all three drafts (average Round 6.3), and he's taken Evan Engram in back-to-back years. He wants a set tight end rather than streaming the position.","qb":"Mateo waits on quarterback longer than anyone in the field \u2014 average first-QB round of 11.7, and only once inside the first eight rounds. He is content to punt the position to the very end and take whatever's left.","plan":["He'll open on a receiver \u2014 if you and Mateo target the same WR tier early, contest it.","Draft Drake London before he does, or don't bother wanting him: Mateo has taken London in all three of his drafts.","Elite quarterback is completely safe from Mateo \u2014 he won't touch the position until the endgame, so the value is yours.","He addresses TE by the mid rounds; if you're streaming tight end, he may take the one you were eyeing."]},"12455728":{"name":"Marcelo","team":"LION KING","years":[2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"n":10,"total":148,"rb_first":5,"wr_first":5,"te_in8":6,"qb_in8":6,"te_avg":8.3,"qb_avg":8.2,"share":{"RB":48,"WR":50,"TE":13,"QB":14,"DEF":5,"K":8,"?":10},"r1":{"RB":5,"WR":5},"peryear":{"2016":["RB","RB","WR","TE","QB","WR","WR","WR","DEF","K","WR","QB","WR","WR","?"],"2017":["WR","RB","WR","TE","WR","RB","RB","QB","RB","QB","WR","?","RB","DEF","K"],"2018":["RB","WR","WR","WR","RB","RB","TE","QB","QB","RB","WR","?","TE","WR","?"],"2019":["WR","RB","RB","RB","QB","WR","RB","WR","?","QB","WR","TE","RB","K","DEF"],"2020":["WR","RB","WR","WR","RB","RB","WR","TE","RB","TE","RB","RB","QB","K","DEF"],"2021":["WR","WR","RB","RB","RB","WR","WR","WR","QB","RB","RB","RB","TE","K","DEF"],"2022":["RB","RB","WR","RB","WR","RB","RB","TE","RB","QB","WR","WR","WR","RB","K"],"2023":["WR","WR","WR","RB","RB","RB","WR","WR","?","WR","RB","TE","WR","TE","QB"],"2024":["RB","RB","WR","TE","QB","WR","WR","RB","RB","WR","?","RB","?","K","?"],"2025":["RB","RB","RB","QB","WR","WR","WR","WR","WR","?","TE","K","RB"]},"repeats":[{"player":"Davante Adams","pos":"WR","n":3},{"player":"Stefon Diggs","pos":"WR","n":3},{"player":"Aaron Jones","pos":"RB","n":2},{"player":"Kyle Pitts","pos":"TE","n":2},{"player":"Keenan Allen","pos":"WR","n":2}],"tag":"The coin-flip churner","sig":"Marcelo is the hardest opener in the league to predict \u2014 a true RB/WR coin flip up top \u2014 who churns through mid-round backs and stays flexible on TE and QB.","rbwr":"Genuinely balanced. Across ten drafts Marcelo has opened on a running back exactly as often as a receiver (5 and 5), and his first-back-vs-first-receiver split is a dead 5\u20135 tie. There's no reliable early lean to key on \u2014 he reads the board and takes value. His overall RB and WR counts are nearly identical too.","te":"Flexible. Marcelo gets his first tight end by Round 8 in six of ten drafts (average Round 8.3) \u2014 he'll take an early one some years and wait deep into the draft in others. Not a position to assume anything about.","qb":"Also flexible \u2014 first QB at an average of Round 8.2, inside the first eight rounds six times out of ten. He isn't an early-QB guy like Alberto, but he won't punt it to the bitter end like Mateo either. Middle of the pack.","plan":["Don't try to predict his Round 1 \u2014 RB or WR is a coin flip, so plan your own board rather than reacting to his.","He churns mid-round running backs (lots of committee and handcuff backs) \u2014 if you want a specific mid-tier RB, he's a likely competitor.","Watch the elite receivers: Marcelo keeps coming back to the Davante Adams / Stefon Diggs tier (each three times).","No exploitable punt \u2014 he covers TE and QB at roughly average timing."]},"9017621":{"name":"Rodrigo","team":"M Will if you can hear us","years":[2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"n":10,"total":148,"rb_first":3,"wr_first":7,"te_in8":4,"qb_in8":7,"te_avg":9.0,"qb_avg":7.2,"share":{"WR":55,"RB":48,"TE":10,"QB":13,"DEF":4,"K":6,"?":12},"r1":{"WR":7,"RB":3},"peryear":{"2016":["WR","WR","RB","RB","TE","QB","WR","RB","DEF","K","WR","RB","QB","?","WR"],"2017":["WR","WR","RB","RB","WR","RB","QB","TE","RB","WR","DEF","WR","RB","?","K"],"2018":["RB","WR","WR","WR","RB","QB","RB","WR","WR","RB","?","WR","TE","K","QB"],"2019":["WR","RB","WR","WR","RB","RB","RB","WR","QB","WR","TE","QB","RB","K","DEF"],"2020":["WR","RB","WR","RB","TE","RB","WR","RB","QB","WR","RB","DEF","K","WR","WR"],"2021":["RB","RB","WR","WR","RB","QB","RB","WR","TE","RB","WR","RB","RB","WR","RB"],"2022":["WR","RB","RB","WR","RB","WR","WR","?","WR","WR","WR","?","?","QB","TE"],"2023":["RB","WR","WR","WR","QB","WR","RB","WR","RB","TE","RB","RB","WR","RB","?"],"2024":["WR","RB","RB","WR","TE","WR","QB","RB","WR","?","?","WR","?","RB","?"],"2025":["WR","RB","QB","WR","RB","WR","WR","RB","TE","RB","WR","?","K"]},"repeats":[{"player":"Julio Jones","pos":"WR","n":3},{"player":"Melvin Gordon","pos":"RB","n":3},{"player":"Tyler Lockett","pos":"WR","n":3},{"player":"Nick Chubb","pos":"RB","n":3},{"player":"Dak Prescott","pos":"QB","n":3},{"player":"Michael Gallup","pos":"WR","n":3}],"tag":"The receiver-first loyalist","sig":"Rodrigo opens on a wide receiver more than anyone, waits on tight end, and returns to a tight circle of favorite players year after year.","rbwr":"Rodrigo is the clearest WR-first drafter in the league. He's opened on a receiver in 7 of 10 drafts, and his first WR beats his first RB to the board seven times to three. Receiver is also his top position by volume. If you want to know what Rodrigo does with an early pick, the answer is usually 'takes a wideout.'","te":"He waits. Rodrigo's first tight end comes at an average of Round 9.0 \u2014 the latest in the league \u2014 and only four times has he grabbed one inside the first eight rounds. Tight end is an afterthought for him.","qb":"Moderate. First QB at an average of Round 7.2, inside the first eight rounds seven times. He's not aggressive there, but he doesn't punt it either \u2014 he'll take a quarterback in the mid rounds most years.","plan":["If you want an elite receiver, contest it early \u2014 Rodrigo almost always opens WR and will take the tier you're eyeing.","Don't fear him for tight end. Rodrigo waits until Round 9 on average, so the top TEs are safe from him \u2014 you can let yours come to you knowing he won't jump it.","Know his guys: Julio Jones, Melvin Gordon, Tyler Lockett, Nick Chubb, Dak Prescott, Michael Gallup \u2014 all drafted three times. If one is on your board, expect a reach.","He'll take QB in the mid rounds \u2014 nothing early to worry about there."]},"27058254":{"name":"Hector","team":"Hec's Empire","years":[2021,2022,2023,2024,2025],"n":5,"total":73,"rb_first":3,"wr_first":2,"te_in8":4,"qb_in8":5,"te_avg":6.4,"qb_avg":5.6,"share":{"RB":20,"WR":29,"TE":6,"QB":6,"?":3,"K":4,"DEF":5},"r1":{"RB":3,"WR":2},"peryear":{"2021":["RB","RB","WR","WR","WR","TE","WR","QB","WR","?","WR","K","RB","RB","DEF"],"2022":["WR","WR","RB","RB","WR","WR","WR","QB","RB","WR","WR","TE","RB","DEF","K"],"2023":["RB","WR","RB","TE","QB","RB","WR","WR","WR","WR","WR","DEF","QB","K","TE"],"2024":["RB","WR","WR","QB","WR","WR","RB","TE","WR","RB","?","DEF","WR","RB","RB"],"2025":["WR","TE","QB","WR","WR","?","RB","RB","RB","DEF","RB","WR","K"]},"repeats":[{"player":"Christian McCaffrey","pos":"RB","n":2},{"player":"Cooper Kupp","pos":"WR","n":2},{"player":"Ja'Marr Chase","pos":"WR","n":2},{"player":"Chris Olave","pos":"WR","n":2},{"player":"Brandon Aiyuk","pos":"WR","n":2}],"tag":"The early-QB, early-TE aggressor","sig":"Hector attacks the premium positions early \u2014 he's the rare manager who'll spend up on both a quarterback and a tight end before the middle rounds.","rbwr":"A slight running-back lean to open (first pick RB in 3 of 5 drafts), but Hector is fairly balanced up top and receiver is his clear volume position. The early pick could go either way, tilting RB.","te":"A real priority. Hector has his first tight end by Round 8 in four of five drafts (average Round 6.4), and he opened one draft by taking a TE in Round 2. He values the position more than most.","qb":"Aggressive. Hector's first quarterback is off the board by Round 8 in all five drafts, at an average of Round 5.6 \u2014 among the earliest in the league, as low as Round 3. He wants a set QB and pays for it.","plan":["He attacks QB and TE earlier than almost anyone \u2014 if you want an elite quarterback or top tight end, Hector is live competition, so don't wait him out.","His opener tilts RB but isn't locked in \u2014 play your board.","Watch his favorites: McCaffrey, Cooper Kupp, Ja'Marr Chase, the young Saints/49ers receivers.","Because he spends early on QB and TE, his receiver depth thins later \u2014 the mid-round WR pool is friendlier with Hector in the room."]},"9453262":{"name":"Marcelo","team":"Legion Martinez '26","years":[2017,2018,2019,2020,2021,2022,2023,2024,2025],"n":9,"total":133,"rb_first":5,"wr_first":4,"te_in8":8,"qb_in8":7,"te_avg":5.2,"qb_avg":5.4,"share":{"RB":42,"WR":48,"QB":9,"TE":11,"DEF":9,"?":5,"K":9},"r1":{"RB":5,"WR":4},"peryear":{"2017":["RB","WR","QB","TE","RB","WR","WR","WR","WR","RB","DEF","?","RB","K","WR"],"2018":["RB","WR","WR","WR","RB","TE","RB","WR","WR","RB","DEF","QB","?","K","WR"],"2019":["RB","WR","RB","WR","WR","TE","?","DEF","WR","RB","WR","RB","WR","K","RB"],"2020":["WR","RB","WR","QB","RB","TE","RB","WR","WR","WR","RB","DEF","K","QB","TE"],"2021":["RB","TE","RB","QB","WR","WR","WR","RB","WR","RB","RB","DEF","K","RB","?"],"2022":["WR","RB","TE","QB","WR","RB","RB","WR","RB","WR","WR","RB","DEF","WR","K"],"2023":["WR","RB","RB","QB","RB","WR","WR","RB","TE","WR","RB","?","DEF","K","WR"],"2024":["WR","WR","TE","RB","QB","RB","WR","RB","WR","TE","RB","WR","RB","DEF","K"],"2025":["RB","RB","WR","WR","WR","RB","QB","TE","RB","WR","DEF","WR","K"]},"repeats":[{"player":"Josh Allen","pos":"QB","n":3},{"player":"Saquon Barkley","pos":"RB","n":2},{"player":"Cooper Kupp","pos":"WR","n":2},{"player":"Joe Mixon","pos":"RB","n":2},{"player":"Keenan Allen","pos":"WR","n":2}],"tag":"The Josh Allen believer","sig":"Marcelo is the league's premium-position investor \u2014 he'll take an elite quarterback and a top tight end early, most famously anchoring around Josh Allen three years running.","rbwr":"Balanced to open (first pick RB in 5 of 9 drafts, WR in 4), with running back and receiver volume nearly even. No strong early lean either way \u2014 the story with this Marcelo isn't RB-vs-WR, it's how early he takes the premium positions.","te":"A top priority. His first tight end is off the board by Round 8 in eight of nine drafts, at an average of Round 5.2 \u2014 the joint-earliest in the league alongside Alonso. He does not wait on tight end.","qb":"The same. First QB at an average of Round 5.4, inside the first eight rounds seven of nine years \u2014 and he took Josh Allen in three straight drafts (2021\u20132023). Marcelo is the manager most willing to pay an early pick for an elite quarterback.","plan":["If you want a top quarterback or a premium tight end, Marcelo is your competition \u2014 he takes both early, so you can't assume the tier slides.","Josh Allen is essentially his player \u2014 if Allen is your target, expect to be outbid or reach ahead of him.","His opener is a genuine RB/WR coin flip \u2014 plan your own board.","Because he spends early picks on QB and TE, he's filling RB/WR depth later than the field \u2014 the skill-position pool holds up better against him mid-draft."]},"12483028":{"name":"Alonso","team":"Amon Drugs","years":[2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"n":10,"total":148,"rb_first":6,"wr_first":4,"te_in8":9,"qb_in8":6,"te_avg":5.2,"qb_avg":7.8,"share":{"WR":61,"RB":39,"QB":14,"TE":17,"K":8,"DEF":9},"r1":{"WR":4,"RB":6},"peryear":{"2016":["WR","RB","QB","TE","WR","RB","WR","QB","K","DEF","RB","WR","TE","RB","DEF"],"2017":["RB","WR","RB","WR","WR","QB","TE","RB","WR","DEF","RB","TE","QB","K","WR"],"2018":["WR","RB","RB","RB","WR","TE","RB","QB","WR","WR","DEF","TE","WR","DEF","K"],"2019":["RB","RB","TE","WR","WR","WR","WR","RB","WR","RB","QB","QB","DEF","K","TE"],"2020":["RB","RB","RB","WR","WR","WR","WR","WR","RB","TE","WR","QB","TE","DEF","K"],"2021":["WR","RB","WR","RB","TE","RB","QB","WR","WR","WR","TE","WR","WR","DEF","K"],"2022":["RB","WR","WR","QB","WR","TE","RB","RB","RB","WR","WR","WR","WR","RB","K"],"2023":["RB","WR","TE","RB","WR","RB","WR","WR","QB","WR","WR","WR","WR","WR","WR"],"2024":["RB","RB","WR","TE","WR","WR","QB","K","DEF","QB","TE","WR","WR","RB","WR"],"2025":["WR","RB","RB","TE","RB","WR","WR","WR","WR","RB","QB","WR","RB"]},"repeats":[{"player":"David Johnson","pos":"RB","n":3},{"player":"T.J. Hockenson","pos":"TE","n":3},{"player":"Saquon Barkley","pos":"RB","n":2},{"player":"A.J. Brown","pos":"WR","n":2},{"player":"Amon-Ra St. Brown","pos":"WR","n":2},{"player":"George Kittle","pos":"TE","n":2},{"player":"Derrick Henry","pos":"RB","n":2},{"player":"James Cook","pos":"RB","n":2}],"tag":"The RB-anchor WR-hoarder","sig":"Alonso locks down a workhorse back early, pays up for an elite tight end, lets quarterbacks fall to him, and never stops collecting wide receivers.","rbwr":"Between the two, Alonso leans running back to open. He's taken a RB with his very first pick in 6 of 10 drafts, and in every year but four his first back comes off the board before his first receiver. He wants a bell-cow anchoring the roster \u2014 David Johnson, Saquon Barkley, Derrick Henry, Jonathan Taylor, Josh Jacobs, Bijan Robinson. But the receivers are where the <em>volume</em> goes: 41% of every pick Alonso has ever made is a WR, more than anyone else in the league, and he stacks them relentlessly in the middle rounds (ten of them in 2023 alone).","te":"This is Alonso's real signature. He treats tight end as a premium position \u2014 his first TE is off the board by Round 8 in 9 of his 10 drafts, at an average of Round 5.2, the earliest in the league. He'll spend a Round 3\u20135 pick on the top tier without blinking: George Kittle (twice), Mark Andrews, Kyle Pitts, Trey McBride, Greg Olsen. If you want an elite tight end, Alonso is the man you're bidding against.","qb":"The opposite. Alonso waits on quarterback and waits happily \u2014 his first QB lands at an average of Round 7.8, and in recent years he's pushed it as late as Rounds 9 and 11. He'll often grab two mid-tier arms late and stream the position rather than pay up. Outside of a Round 3 Tom Brady back in 2016, Alonso has essentially never invested early at QB.","plan":["Contest the elite backs early \u2014 Alonso is taking one in the first two rounds nearly every year, so don't assume a top RB slides to you.","If you want a top-five tight end, take yours first. Alonso pounces on the position in Rounds 3\u20135 and will happily snipe the one you were waiting on.","Let the QB run come to you. Alonso won't chase a quarterback, so elite-QB value is safer here and the mid-tier arms stay on the board longer.","Get your receiver depth early. Alonso hoards WRs through the middle rounds \u2014 the pool dries up faster with him in the room.","Predict the reunions. Hockenson, A.J. Brown, Amon-Ra, Henry, James Cook, Saquon \u2014 he circles back to the same names. Preempt the ones you want."]},"14491182":{"name":"Mateo","team":"St Kilda Freaks","years":[2017,2018,2019,2020,2021,2022,2023,2024,2025],"n":9,"total":133,"rb_first":5,"wr_first":4,"te_in8":7,"qb_in8":7,"te_avg":5.7,"qb_avg":6.7,"share":{"RB":40,"WR":49,"TE":10,"QB":10,"?":6,"DEF":9,"K":9},"r1":{"RB":5,"WR":4},"peryear":{"2017":["RB","WR","RB","TE","WR","QB","?","?","RB","TE","DEF","WR","WR","K","?"],"2018":["RB","RB","WR","TE","WR","QB","WR","RB","WR","?","DEF","RB","WR","K","QB"],"2019":["WR","RB","WR","RB","TE","WR","WR","QB","RB","?","WR","RB","K","DEF","?"],"2020":["RB","RB","WR","WR","QB","WR","RB","TE","WR","RB","RB","DEF","WR","K","WR"],"2021":["RB","WR","WR","WR","QB","RB","WR","RB","WR","TE","RB","WR","DEF","K","WR"],"2022":["RB","TE","WR","RB","WR","RB","WR","RB","QB","WR","WR","RB","DEF","K","WR"],"2023":["WR","WR","RB","RB","QB","RB","WR","RB","WR","RB","TE","RB","WR","DEF","K"],"2024":["WR","RB","RB","TE","WR","WR","WR","WR","RB","RB","WR","QB","DEF","RB","K"],"2025":["WR","RB","TE","QB","WR","WR","WR","RB","WR","RB","DEF","RB","K"]},"repeats":[{"player":"DeSean Jackson","pos":"WR","n":3},{"player":"Austin Ekeler","pos":"RB","n":3},{"player":"Chris Godwin","pos":"WR","n":3},{"player":"Mark Andrews","pos":"TE","n":2},{"player":"Jayden Daniels","pos":"QB","n":2}],"tag":"The steady RB-first operator","sig":"Mateo opens on a back, covers tight end and quarterback by the mid rounds, and runs one of the most consistent, low-variance draft books in the league.","rbwr":"A running-back lean to open \u2014 first pick RB in 5 of 9 drafts, and his first back beats his first receiver more often than not. Receiver is his volume position, but the early identity tilts RB.","te":"Solid priority. First tight end by Round 8 in seven of nine drafts (average Round 5.7), and he's taken Mark Andrews twice. He likes to lock in a starting tight end reasonably early.","qb":"Middle-early. First QB at an average of Round 6.7, inside the first eight rounds seven of nine years. Not as aggressive as Hector or the other Marcelo, but earlier than the waiters \u2014 and he's committed to Jayden Daniels lately.","plan":["He opens RB most years \u2014 race him for the back tier if that's your plan.","He addresses TE and QB by the mid rounds, so both premium positions have a live bidder in Mateo \u2014 don't wait forever on either.","Very consistent, few punts \u2014 there's no glaring positional hole to exploit, so beat him on value pick-to-pick.","Track his guys: DeSean Jackson, Austin Ekeler, Chris Godwin (each three times), plus Jayden Daniels."]},"10520169":{"name":"Marcos","team":"Moneyball","years":[2023,2024,2025],"n":3,"total":43,"rb_first":1,"wr_first":2,"te_in8":2,"qb_in8":1,"te_avg":7.0,"qb_avg":10.7,"share":{"RB":14,"WR":18,"TE":3,"QB":3,"DEF":3,"K":2},"r1":{"RB":1,"WR":2},"peryear":{"2023":["RB","RB","WR","WR","TE","WR","QB","RB","WR","RB","WR","RB","WR","DEF","K"],"2024":["WR","RB","WR","TE","RB","WR","RB","WR","WR","RB","DEF","QB","WR","K","WR"],"2025":["WR","RB","WR","RB","WR","RB","RB","WR","WR","RB","DEF","TE","QB"]},"repeats":[{"player":"George Kittle","pos":"TE","n":2},{"player":"New York Jets","pos":"DEF","n":2}],"tag":"The patient value hunter","sig":"Marcos opens on receivers, waits deep on quarterback, and keeps George Kittle penciled in \u2014 a lean, RB-heavy build with little early splurging.","rbwr":"A receiver lean up top \u2014 first pick WR in two of three drafts \u2014 but running back is nearly his top volume position, so like the other newer managers he front-loads a WR and then piles on backs.","te":"Middling. First tight end at an average of Round 7.0, inside the first eight rounds twice \u2014 and George Kittle has been his guy two years running. He'll take a tight end mid-draft rather than early or very late.","qb":"He waits. First QB at an average of Round 10.7, only once inside the first eight rounds. Marcos is content to let the position come to him at the end.","plan":["He opens WR \u2014 contest the receiver tier early if you share targets.","Elite quarterback is safe \u2014 Marcos waits until the double-digit rounds, so the value is yours.","If you want George Kittle, take him first \u2014 Marcos keeps drafting him.","Only three drafts of history, so read these as leans, not certainties."]},"35264419":{"name":"Gabriel","team":"Guaja","years":[2024,2025],"n":2,"total":28,"rb_first":1,"wr_first":1,"te_in8":2,"qb_in8":2,"te_avg":5.0,"qb_avg":6.5,"share":{"WR":7,"RB":7,"TE":4,"QB":6,"K":2,"DEF":2},"r1":{"WR":1,"RB":1},"peryear":{"2024":["WR","RB","TE","WR","RB","WR","QB","RB","RB","QB","WR","TE","K","DEF","QB"],"2025":["RB","WR","WR","RB","WR","QB","TE","RB","K","DEF","QB","TE","QB"]},"repeats":[{"player":"Isiah Pacheco","pos":"RB","n":2},{"player":"Terry McLaurin","pos":"WR","n":2},{"player":"Jared Goff","pos":"QB","n":2}],"tag":"The quarterback stockpiler","sig":"Gabriel breaks the league's mold \u2014 he pours picks into quarterback and tight end, drafting multiple QBs and investing early at both premium spots.","rbwr":"Balanced at the very top (one RB and one WR opener across his two drafts), but the notable thing about this Gabriel isn't RB-vs-WR at all \u2014 it's that he spends far less of his draft on the skill positions than anyone else, because he's loading up elsewhere.","te":"An early priority. First tight end at an average of Round 5.0 \u2014 the earliest mark in the league \u2014 inside the first eight rounds both drafts, and he'll take a second tight end too. He values the position highly.","qb":"His defining trait. Gabriel drafts roughly three quarterbacks per draft \u2014 more than double the field \u2014 and takes his first by an average of Round 6.5. Where everyone else streams or waits, he stockpiles the position.","plan":["Expect him to draft QB early and often \u2014 if you want an elite quarterback, he's the one manager guaranteed to be bidding, so secure yours.","He also takes a tight end early, so the premium positions are both contested when Gabriel is picking.","Because he spends so much on QB and TE, his running-back and receiver depth is thinner \u2014 the skill-position pool is friendlier against him in the middle and late rounds.","Only two drafts of data \u2014 a strong but small-sample signal."]},"5822782":{"name":"PAPA","team":"Jah Monkey","years":[2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"n":10,"total":148,"rb_first":7,"wr_first":3,"te_in8":8,"qb_in8":9,"te_avg":6.8,"qb_avg":5.9,"share":{"RB":44,"WR":52,"QB":13,"TE":12,"DEF":9,"K":9,"?":9},"r1":{"RB":7,"WR":3},"peryear":{"2016":["RB","WR","QB","RB","RB","WR","TE","DEF","K","WR","WR","?","RB","RB","QB"],"2017":["RB","RB","WR","WR","QB","WR","RB","TE","WR","RB","WR","WR","DEF","TE","K"],"2018":["RB","TE","RB","WR","QB","WR","RB","WR","WR","RB","DEF","?","WR","K","RB"],"2019":["RB","WR","WR","RB","WR","RB","WR","WR","RB","QB","WR","DEF","TE","K","?"],"2020":["RB","WR","WR","RB","TE","QB","WR","RB","RB","WR","WR","DEF","WR","K","RB"],"2021":["RB","WR","TE","WR","WR","RB","QB","K","DEF","RB","QB","WR","RB","WR","TE"],"2022":["RB","RB","WR","WR","TE","WR","WR","QB","WR","RB","K","RB","DEF","?","?"],"2023":["WR","WR","RB","RB","QB","TE","WR","WR","QB","RB","WR","DEF","RB","RB","K"],"2024":["WR","WR","WR","QB","RB","RB","RB","RB","WR","WR","?","TE","K","?","?"],"2025":["WR","WR","RB","WR","RB","QB","TE","RB","RB","WR","DEF","WR","?"]},"repeats":[{"player":"Alvin Kamara","pos":"RB","n":3},{"player":"Darren Waller","pos":"TE","n":3},{"player":"A.J. Brown","pos":"WR","n":3},{"player":"San Francisco 49ers","pos":"DEF","n":3},{"player":"Aaron Rodgers","pos":"QB","n":2}],"tag":"The RB-first war chief","sig":"PAPA opens on a running back more than anyone, attacks quarterback early, and carries the deepest list of favorite players in the league.","rbwr":"PAPA is the most committed RB-first drafter in the field \u2014 he's opened on a running back in 7 of 10 drafts, and his first back beats his first receiver to the board seven times to three. Receiver is still his highest-volume position over a full draft, but the early identity is unmistakably running back.","te":"A priority. First tight end by Round 8 in eight of ten drafts (average Round 6.8), and Darren Waller was his guy three times. He'll invest in the position rather than punt it.","qb":"Early. PAPA's first quarterback is off the board by Round 8 in nine of ten drafts, at an average of Round 5.9 \u2014 among the most aggressive in the league. He wants his QB settled early, not streamed.","plan":["He opens RB nearly every year \u2014 if you want a top back, PAPA is your most reliable Round 1 competitor for the tier.","Don't count on an elite quarterback sliding \u2014 PAPA takes one early almost every draft.","He has the deepest loyalty list in the league: Kamara, Waller, A.J. Brown, the 49ers defense (each three times) and many more \u2014 expect reaches on his guys.","Because he front-loads RB and QB, his receiver depth fills later \u2014 the mid-round WR board holds up against him."]},"9021082":{"name":"Gabriel","team":"REBORN","years":[2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"n":10,"total":148,"rb_first":5,"wr_first":5,"te_in8":8,"qb_in8":5,"te_avg":5.6,"qb_avg":8.6,"share":{"WR":52,"RB":47,"TE":14,"QB":11,"?":8,"K":10,"DEF":6},"r1":{"WR":4,"RB":5,"TE":1},"peryear":{"2016":["WR","WR","WR","RB","TE","RB","RB","QB","WR","?","RB","K","WR","RB","DEF"],"2017":["WR","TE","RB","RB","WR","WR","WR","RB","WR","WR","RB","QB","RB","DEF","K"],"2018":["RB","WR","RB","RB","WR","TE","WR","RB","RB","WR","QB","RB","?","K","DEF"],"2019":["WR","RB","RB","WR","WR","TE","RB","QB","?","RB","RB","WR","K","DEF","TE"],"2020":["RB","TE","WR","QB","WR","RB","WR","WR","RB","?","WR","RB","K","DEF","QB"],"2021":["RB","WR","RB","RB","WR","WR","TE","WR","QB","RB","WR","?","DEF","WR","K"],"2022":["RB","RB","WR","WR","WR","WR","WR","QB","TE","RB","WR","TE","WR","RB","K"],"2023":["TE","WR","WR","RB","WR","RB","WR","WR","RB","QB","RB","RB","K","WR","?"],"2024":["WR","RB","WR","WR","QB","WR","WR","RB","RB","TE","RB","TE","K","?","RB"],"2025":["RB","WR","WR","RB","WR","RB","WR","TE","?","RB","QB","TE","K"]},"repeats":[{"player":"Mike Evans","pos":"WR","n":3},{"player":"Corey Davis","pos":"WR","n":3},{"player":"Travis Kelce","pos":"TE","n":2},{"player":"Amon-Ra St. Brown","pos":"WR","n":2},{"player":"Jaylen Waddle","pos":"WR","n":2}],"tag":"The tight-end-early contrarian","sig":"Gabriel is the league's tight-end-early specialist \u2014 he'll spend a first- or second-round pick on an elite TE, then wait patiently on quarterback.","rbwr":"Balanced at the top (five RB openers, four WR, and even a tight end once in Round 1), with nearly even RB and WR volume. The RB-vs-WR question isn't where Gabriel tips his hand \u2014 the tight end is.","te":"His signature. Gabriel takes his first tight end by Round 8 in eight of ten drafts, at an average of Round 5.6, and he's the only manager who will spend a Round 1\u20132 pick on the position \u2014 he's done it multiple times, landing the Kelce/Kittle tier. If an elite tight end is a target, Gabriel is the one who'll take him shockingly early.","qb":"He waits. First QB at an average of Round 8.6, inside the first eight rounds only five times \u2014 one of the more patient managers at the position. He'd rather spend that early capital on a tight end.","plan":["If you want an elite tight end, you cannot wait him out \u2014 Gabriel will take the top TE as early as Round 1, so draft yours ahead of him.","His RB/WR opener is a coin flip \u2014 plan your own board.","Elite quarterback is relatively safe \u2014 Gabriel waits until the mid rounds, so the QB value tends to fall past him.","Know his guys: Mike Evans, Corey Davis (each three times), Travis Kelce, Amon-Ra, Jaylen Waddle."]}}};</script>
+<script>
+const POS=["QB","RB","WR","TE","K","DEF"];
+const $=(s,el=document)=>el.querySelector(s);
+const cell=p=>`<span class="cell ${p==='?'?'u':p}">${p==='?'?'&mdash;':p}</span>`;
+
+function leanBar(m){
+  const tot=m.rb_first+m.wr_first||1;
+  const r=Math.round(100*m.rb_first/tot), w=100-r;
+  return `<span class="lean" title="Opens RB ${m.rb_first}, WR ${m.wr_first}"><i class="lr" style="width:${r}%"></i><i class="lw" style="width:${w}%"></i></span>`;
+}
+function leanWord(m){
+  if(m.rb_first>m.wr_first) return "RB-lean";
+  if(m.wr_first>m.rb_first) return "WR-lean";
+  return "RB/WR even";
+}
+
+function renderIndex(){
+  const wrap=$("#index");
+  wrap.innerHTML=`<div class="grid">`+LEAGUE.order.map(uid=>{
+    const m=LEAGUE.m[uid];
+    return `<button class="card" data-uid="${uid}">
+      <div class="nm">${m.name}</div>
+      <div class="tm">${m.team.toUpperCase()}</div>
+      <div class="tag">${m.tag}</div>
+      <div class="cardsig">${m.sig}</div>
+      <div class="foot"><span>${m.n} draft${m.n>1?'s':''} &middot; ${leanWord(m)}</span><span>${leanBar(m)} <span class="arrow">&rarr;</span></span></div>
+    </button>`;
+  }).join("")+`</div>`;
+  wrap.querySelectorAll(".card").forEach(b=>b.addEventListener("click",()=>openDossier(b.dataset.uid)));
+}
+
+function shareBar(sh){
+  const tot=POS.concat(["?"]).reduce((a,k)=>a+(sh[k]||0),0)||1;
+  const ord=["WR","RB","TE","QB","DEF","K","?"].filter(k=>sh[k]);
+  return `<div class="share">`+ord.map(k=>{
+    const pct=100*sh[k]/tot, lab=Math.round(pct);
+    const cls=k==='?'?'sh-u':'sh-'+k;
+    return `<span class="${cls}" style="width:${pct}%">${pct>7?(k==='?'?'—':k)+' '+lab+'%':''}</span>`;
+  }).join("")+`</div>`;
+}
+
+function board(m){
+  const maxR=Math.max(...m.years.map(y=>m.peryear[y].length));
+  let head=`<tr><th class="yr" style="text-align:left;padding-left:14px">Draft</th>`;
+  for(let r=1;r<=maxR;r++) head+=`<th>${r}</th>`;
+  head+=`</tr>`;
+  let body="";
+  m.years.forEach(y=>{
+    const seq=m.peryear[y];
+    body+=`<tr><th class="yr" scope="row">${y}</th>`+
+      Array.from({length:maxR},(_,i)=>`<td>${seq[i]?cell(seq[i]):''}</td>`).join("")+`</tr>`;
+  });
+  return `<div class="boardwrap"><table class="board"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+    <div class="boardnote">
+      <span class="lgc RB"><i></i>RB</span><span class="lgc WR"><i></i>WR</span><span class="lgc TE"><i></i>TE</span>
+      <span class="lgc QB"><i></i>QB</span><span class="lgc DEF"><i></i>DEF</span><span class="lgc K"><i></i>K</span>
+      <span style="color:var(--ink-faint)">columns = draft round</span>
+    </div>`;
+}
+
+function openDossier(uid){
+  const m=LEAGUE.m[uid];
+  const el=$("#dossier");
+  const first=m.years[0], last=m.years[m.years.length-1];
+  const stats=`<div class="stats">
+    <div class="stat"><div class="big">${m.n}</div><div class="lab">drafts on record<br>${first}&ndash;${last}</div></div>
+    <div class="stat"><div class="big">${m.rb_first}<span class="u">-${m.wr_first}</span></div><div class="lab">opens RB vs WR<br>(first back vs first receiver)</div></div>
+    <div class="stat"><div class="big">R${m.te_avg}</div><div class="lab">avg round of<br>his first tight end</div></div>
+    <div class="stat"><div class="big">R${m.qb_avg}</div><div class="lab">avg round of<br>his first quarterback</div></div>
+    <div class="stat"><div class="big">${m.te_in8}<span class="u">/${m.n}</span></div><div class="lab">drafts with a TE<br>inside first 8 rds</div></div>
+    <div class="stat"><div class="big">${m.qb_in8}<span class="u">/${m.n}</span></div><div class="lab">drafts with a QB<br>inside first 8 rds</div></div>
+  </div>`;
+  const guys=m.repeats.filter(r=>r.n>=2).slice(0,8).map(r=>
+    `<div class="guy"><span class="c">${r.n}&times;</span><span class="g">${r.player}<em>${r.pos}</em></span></div>`).join("");
+  const plan=m.plan.map((p,i)=>`<div class="pc"><span class="num">${i+1}</span><span>${p}</span></div>`).join("");
+
+  el.innerHTML=`
+    <button class="back" id="backbtn">&larr; All managers</button>
+    <div class="dhead">
+      <div class="tag">${m.tag}</div>
+      <h2>${m.name}</h2>
+      <div class="tm">${m.team.toUpperCase()} &middot; ${m.n} drafts, ${first}&ndash;${last}</div>
+    </div>
+    <p class="dsig">${m.sig}</p>
+    ${stats}
+    <section class="blk">
+      <h3 class="sec"><span class="n">01</span> Draft board, round by round</h3>
+      <p>Every pick ${m.name} has made, colored by position &mdash; each row a draft, each column a round. This is the fastest way to see the shape of ${m.name}'s board: where the running backs and receivers cluster early, and how late the quarterback and tight end tend to wait.</p>
+      ${board(m)}
+      <div style="margin-top:16px">${shareBar(m.share)}</div>
+    </section>
+    <section class="blk">
+      <h3 class="sec"><span class="n">02</span> Running back or receiver first?</h3>
+      <p>${m.rbwr}</p>
+    </section>
+    <section class="blk">
+      <h3 class="sec"><span class="n">03</span> When ${m.name} takes a tight end</h3>
+      <p>${m.te}</p>
+    </section>
+    <section class="blk">
+      <h3 class="sec"><span class="n">04</span> When ${m.name} takes a quarterback</h3>
+      <p>${m.qb}</p>
+    </section>
+    <section class="blk">
+      <h3 class="sec"><span class="n">05</span> ${m.name}'s guys</h3>
+      <p>Players ${m.name} keeps coming back to across drafts &mdash; the reaches to expect on draft day.</p>
+      <div class="guys">${guys||'<p style="color:var(--ink-faint)">Not enough draft history yet to establish repeat targets.</p>'}</div>
+    </section>
+    <section class="blk">
+      <h3 class="sec"><span class="n">06</span> The game plan against ${m.name}</h3>
+      <div class="plan">${plan}</div>
+    </section>
+  `;
+  $("#index").hidden=true; $("#globalfoot").hidden=true; el.hidden=false;
+  $("#backbtn").addEventListener("click",showIndex);
+  location.hash=uid;
+  window.scrollTo(0,0);
+}
+function showIndex(){
+  $("#dossier").hidden=true; $("#index").hidden=false; $("#globalfoot").hidden=false;
+  history.replaceState(null,"",location.pathname+location.search);
+  window.scrollTo(0,0);
+}
+renderIndex();
+if(location.hash && LEAGUE.m[location.hash.slice(1)]) openDossier(location.hash.slice(1));
+window.addEventListener("hashchange",()=>{const u=location.hash.slice(1); if(u&&LEAGUE.m[u])openDossier(u); else showIndex();});
+</script>

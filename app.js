@@ -112,13 +112,13 @@ function odds(){
   const rows = O.teams.map((t,i)=>{const c=chgOf(t), d=dirCls(c), dead=t.pChamp===0;
     return `<tr class="nq-row ${dead?'dead':''} flash-${d}" style="animation-delay:${(0.08*i).toFixed(2)}s">
       <td><span class="nq-sym">${sym(t)}</span></td>
-      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,26)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)} · ${recStr(t)} · #${t.seedNow} seed</div></div></div></td>
-      <td class="num">${num(+poAvg(t).toFixed(1),1)}</td>
-      <td class="num">${pc(t.pPlayoffs)}</td><td class="num">${pc(t.pSemis)}</td><td class="num">${pc(t.pFinal)}</td>
-      <td class="num nq-last">${dead?'<span class="nq-dim">HALTED</span>':t.pChamp<0.001?'<0.1%':num(+(t.pChamp*100).toFixed(1),1,'%')}</td>
-      <td class="num nq-chg ${d}">${t.prevChamp==null||dead&&!t.prevChamp?'<span class="nq-dim">—</span>':`${arrow(c)} ${c>0?'+':''}${c.toFixed(1)}`}</td>
-      <td class="num nq-ml ${dead?'':'live'}">${ml(t.american,t.pChamp)}</td>
-      <td class="num">${dec(t.pChamp)}</td>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,44)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)} · ${recStr(t)} · #${t.seedNow} seed</div></div></div></td>
+      <td class="num nq-pri nq-last">${dead?'<span class="nq-dim">HALTED</span>':t.pChamp<0.001?'<0.1%':num(+(t.pChamp*100).toFixed(1),1,'%')}</td>
+      <td class="num nq-pri nq-chg ${d}">${t.prevChamp==null||dead&&!t.prevChamp?'<span class="nq-dim">—</span>':`${arrow(c)} ${c>0?'+':''}${c.toFixed(1)}`}</td>
+      <td class="num nq-pri nq-ml ${dead?'':'live'}">${ml(t.american,t.pChamp)}</td>
+      <td class="num nq-sec2">${pc(t.pPlayoffs)}</td><td class="num nq-sec2">${pc(t.pSemis)}</td><td class="num nq-sec2">${pc(t.pFinal)}</td>
+      <td class="num nq-sec2">${num(+poAvg(t).toFixed(1),1)}</td>
+      <td class="num nq-sec2">${dec(t.pChamp)}</td>
       <td class="num">${dead?'':spark(t)}</td>
     </tr>`;}).join("");
   const games = O.games.map(g=>{
@@ -126,32 +126,34 @@ function odds(){
       <div class="nq-bn"><b>${esc(t.manager)}</b><small>proj ${pr.toFixed(1)}</small></div>
       <div class="nq-bp">${pct(p)}</div><div class="nq-bml">${(m>0?'+':'')+m}</div></div>`;
     return `<div class="nq-game">${side(g.t1,g.p1,g.ml1,g.proj1)}${side(g.t2,g.p2,g.ml2,g.proj2)}</div>`;}).join("");
-  const tile = (lbl,big,small,cls='') => `<div class="nq-tile ${cls}"><div class="nq-tl">${lbl}</div><div class="nq-tb">${big}</div><div class="nq-ts">${small}</div></div>`;
+  const tile = (lbl,big,small,cls='',t=null) => `<div class="nq-tile ${cls}">${t?`<div class="nq-tpic">${logo(t.logo,t.teamName,52)}</div>`:''}<div class="nq-tx"><div class="nq-tl">${lbl}</div><div class="nq-tb">${big}</div><div class="nq-ts">${small}</div></div></div>`;
   return `<div class="nq">
     <div class="nq-status"><span class="nq-live"><i></i>LIVE</span><span>ASFM-${String(O.year).slice(2)} · CHAMPIONSHIP EXCHANGE</span>
       <span class="nq-sp"></span><span>${O.sims.toLocaleString()} SIMS · σ ${O.weeklySD} PTS · THRU WK ${O.throughWeek}</span><span class="nq-clock" id="nqClock"></span></div>
     <div class="nq-tape"><div class="nq-tape-in">${tape}${tape}</div></div>
     <h1 class="nq-h">${O.year} Title Odds</h1>
-    <p class="nq-sub">Every team's chance to win the ${O.year} championship, from ${O.sims.toLocaleString()} simulations of ${reg.length?`Week ${reg.join(', ')} and `:''}the ${O.playoffTeams}-team playoffs (Weeks ${po[0]}–${po[po.length-1]}). CHG = move in title odds since before Week ${O.throughWeek}. Updated ${esc(upd)}.</p>
+    <p class="nq-sub">Every team's chance to win the ${O.year} championship, from ${O.sims.toLocaleString()} simulations of ${reg.length?`Week ${reg.join(', ')} and `:''}the ${O.playoffTeams}-team playoffs (Weeks ${po[0]}–${po[po.length-1]}). Change = move in title odds since before Week ${O.throughWeek}. Updated ${esc(upd)}.</p>
     <div class="nq-tiles">
-      ${tile('Favorite',`${sym(fav)} ${pct(fav.pChamp)}`,`${esc(fav.manager)} · ${ml(fav.american,fav.pChamp)}`,'gold')}
-      ${gain?tile('Top gainer',`${sym(gain)} ▲${chgOf(gain).toFixed(1)}`,`${esc(gain.manager)} · now ${pct(gain.pChamp)}`,'up'):''}
-      ${loss?tile('Top loser',`${sym(loss)} ▼${Math.abs(chgOf(loss)).toFixed(1)}`,`${esc(loss.manager)} · now ${loss.pChamp?pct(loss.pChamp):'OFF'}`,'dn'):''}
+      ${tile('Favorite',`${sym(fav)} ${pct(fav.pChamp)}`,`${esc(fav.manager)} · ${ml(fav.american,fav.pChamp)}`,'gold',fav)}
+      ${gain?tile('Top gainer',`${sym(gain)} ▲${chgOf(gain).toFixed(1)}`,`${esc(gain.manager)} · now ${pct(gain.pChamp)}`,'up',gain):''}
+      ${loss?tile('Top loser',`${sym(loss)} ▼${Math.abs(chgOf(loss)).toFixed(1)}`,`${esc(loss.manager)} · now ${loss.pChamp?pct(loss.pChamp):'OFF'}`,'dn',loss):''}
       ${tile('Field',`${live.length} live · ${off.length} off`,`${O.playoffTeams} playoff spots`)}
     </div>
     <div class="nq-board"><table><thead><tr>
-      <th>Sym</th><th>Team</th><th class="num">Proj/Wk</th><th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th>
-      <th class="num">Title</th><th class="num">Chg</th><th class="num">Odds</th><th class="num">Dec</th><th class="num">Path</th></tr></thead>
+      <th>Sym</th><th>Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
+      <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th class="num">Decimal</th><th class="num">Path</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <div class="nq-sec">Your bracket · pick every game</div>
-    <p class="nq-sub" style="margin-top:-2px">The playoff bracket as it stands today (seeds through Week ${O.throughWeek}). Click a team to send it through; the % is the model's chance it wins that game. Change an early pick and the later rounds reset.</p>
-    <div id="nqBrk">${pickBracket()}</div>
+  </div>
+  <div class="section-t">Your Bracket · Pick Every Game</div>
+  <p class="sub" style="margin-top:-6px">The playoff bracket as it stands today (seeds through Week ${O.throughWeek}). Click a team to send it through; the % is the model's chance it wins that game. Change an early pick and the later rounds reset.</p>
+  <div id="nqBrk">${pickBracket()}</div>
+  <div class="nq" style="margin-top:34px;padding-top:2px">
     ${games?`<div class="nq-sec">Week ${reg[0]} · Moneylines</div><div class="nq-games">${games}</div>`:''}
     <div class="nq-sec">Prospectus · how the odds are made</div>
     <div class="nq-method">
       <p><b>&gt; PLAYER VALUE.</b> For each remaining week, every rostered player's expected score blends his ${O.year} points per game (full PPR) with Sleeper's projection for that week: 50/50, or 25/75 toward the projection for players with fewer than four games. Byes and Out/IR players count as zero; Doubtful players at 30%.</p>
       <p><b>&gt; TEAM STRENGTH.</b> Each team starts its best legal lineup (QB, 2 RB, 2 WR, TE, FLEX, K, DEF) from its current roster. Weekly scores swing around that expected total with a standard deviation of ${O.weeklySD} points, which is how much teams' real scores varied around their own averages this season.</p>
-      <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket: 1v8, 4v5, 3v6, 2v7, no reseeding. TITLE is the share of runs each team won. PATH traces playoffs → semis → final → title.</p>
+      <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket: 1v8, 4v5, 3v6, 2v7, no reseeding. % ODDS is the share of runs each team won. PATH traces playoffs → semis → final → title.</p>
       <p><b>&gt; ODDS.</b> American and decimal odds are the fair, no-vig conversion of each probability: +400 pays $400 on $100 and means a 20% chance. A sportsbook would shade these shorter. OFF / HALTED = eliminated.</p>
     </div>
   </div>`;
@@ -168,7 +170,7 @@ function brkSeeds(){
 }
 function pickBracket(){
   const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
-  if(O.playoffTeams!==8 || Object.keys(S).length<8) return '<p class="nq-sub">Bracket unavailable for this format.</p>';
+  if(O.playoffTeams!==8 || Object.keys(S).length<8) return '<p class="sub">Bracket unavailable for this format.</p>';
   const T = id => O.teams.find(t=>t.teamId===id);
   const qf = [[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[S[a],S[b]]);
   const qfW = qf.map((g,i)=>BRK['q'+i] && g.some(t=>t.teamId===BRK['q'+i]) ? T(BRK['q'+i]) : null);
@@ -187,18 +189,18 @@ function pickBracket(){
   const game = (pair,key,picked,wk) => `<div class="bk-game">${slot(pair[0],pair[1],key,picked,wk)}${slot(pair[1],pair[0],key,picked,wk)}</div>`;
   const done = !!champ;
   return `<div class="bk-wrap">
-    <div class="bk-col"><div class="bk-lbl">Quarterfinals · Wk ${po[0]}</div>${qf.map((g,i)=>game(g,'q'+i,qfW[i],po[0])).join('')}</div>
-    <div class="bk-col mid"><div class="bk-lbl">Semifinals · Wk ${po[1]}</div>${sf.map((g,i)=>game(g,'s'+i,sfW[i],po[1])).join('')}</div>
-    <div class="bk-col mid2"><div class="bk-lbl">Championship · Wk ${po[2]}</div>${game(fin,'f',champ,po[2])}</div>
-    <div class="bk-col"><div class="bk-lbl">Champion</div>
+    <div class="bk-col"><div class="bk-lbl">Quarterfinals · Wk ${po[0]}</div><div class="bk-games">${qf.map((g,i)=>game(g,'q'+i,qfW[i],po[0])).join('')}</div></div>
+    <div class="bk-col mid"><div class="bk-lbl">Semifinals · Wk ${po[1]}</div><div class="bk-games">${sf.map((g,i)=>game(g,'s'+i,sfW[i],po[1])).join('')}</div></div>
+    <div class="bk-col mid2"><div class="bk-lbl">Championship · Wk ${po[2]}</div><div class="bk-games">${game(fin,'f',champ,po[2])}</div></div>
+    <div class="bk-col"><div class="bk-lbl">Champion</div><div class="bk-games">
       <div class="bk-champ ${done?'done':''}">
         ${done?`<div class="bk-crown">🏆</div>${logo(champ.logo,champ.teamName,96)}
           <div class="bk-cn">${esc(champ.manager)}</div><div class="bk-ct">${esc(champ.teamName)}</div>
           <div class="bk-cl">Your ${O.year} champion · model gives ${champ.pChamp<0.001?'<0.1%':(champ.pChamp*100).toFixed(1)+'%'} (${ml(champ.american,champ.pChamp)})</div>`
         :`<div class="bk-q">?</div><div class="bk-ct">Pick every game to crown your champion</div>`}
       </div>
-      <div class="bk-btns"><button class="nq-btn" onclick="autoBrk()">Auto-pick favorites</button><button class="nq-btn ghost" onclick="resetBrk()">Reset</button></div>
-    </div>
+      <div class="bk-btns"><button class="btn active" onclick="autoBrk()">Auto-pick favorites</button><button class="btn" onclick="resetBrk()">Reset</button></div>
+    </div></div>
   </div>`;
 }
 const redrawBrk = ()=>{ const el=document.getElementById('nqBrk'); if(el) el.innerHTML=pickBracket(); saveBrk(); };

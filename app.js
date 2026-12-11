@@ -129,8 +129,8 @@ function odds(){
       <td class="num nq-pri nq-ml ${dead?'':'live'}">${ml(t.american,t.pChamp)}</td>
       <td class="num nq-sec2">${pc(t.pPlayoffs)}</td><td class="num nq-sec2">${pc(t.pSemis)}</td><td class="num nq-sec2">${pc(t.pFinal)}</td>
       <td class="num nq-sec2">${num(+poAvg(t).toFixed(1),1)}</td>
-      <td>${dead?'':keyCell(t)}</td>
-      <td>${mupCell(t)}</td>
+      <td class="nq-fit">${dead?'':keyCell(t)}</td>
+      <td class="nq-fit">${mupCell(t)}</td>
     </tr>`;}).join("");
   const games = O.games.map(g=>{
     const side=(t,p,m,pr)=>`<div class="nq-bet ${p>=0.5?'fav':'dog'}">${logo(t.logo,t.teamName,24)}
@@ -152,7 +152,7 @@ function odds(){
     </div>
     <div class="nq-board"><table><thead><tr>
       <th>Sym</th><th>Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
-      <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th>Key Player</th><th>Playoff Matchups</th></tr></thead>
+      <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th class="nq-fit">Key Player</th><th class="nq-fit">Playoff Matchups</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
   </div>
   <div class="section-t">Your Bracket · Pick Every Game</div>
@@ -162,7 +162,7 @@ function odds(){
     ${games?`<div class="nq-sec">Week ${reg[0]} · Moneylines</div><div class="nq-games">${games}</div>`:''}
     <div class="nq-sec">Prospectus · how the odds are made</div>
     <div class="nq-method">
-      <p><b>&gt; PLAYER VALUE.</b> For each remaining week, every rostered player's expected score blends his ${O.year} points per game (full PPR) with Sleeper's projection for that week: 50/50, or 25/75 toward the projection for players with fewer than four games. Byes and Out/IR players count as zero; Doubtful players at 30%.</p>
+      <p><b>&gt; PLAYER VALUE.</b> For each remaining week, every rostered player's expected score is 75% his ${O.year} points per game (full PPR) and 25% Sleeper's projection for that week; for players with fewer than four games it flips to 25/75 toward the projection. Points per game leave out games where he played 30% or fewer of his team's offensive snaps, which usually means he got hurt early. Byes and Out/IR players count as zero; Doubtful players at 30%.</p>
       <p><b>&gt; TEAM STRENGTH.</b> Each team starts its best legal lineup (QB, 2 RB, 2 WR, TE, FLEX, K, DEF) from its current roster. Weekly scores swing around that expected total with a standard deviation of ${O.weeklySD} points, which is how much teams' real scores varied around their own averages this season.</p>
       <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket: 1v8, 4v5, 3v6, 2v7, no reseeding. % ODDS is the share of runs each team won.</p>
       <p><b>&gt; KEY PLAYER.</b> The player whose presence adds the most to his team's title odds. Each of a team's top starters is swapped for the best free agent at his position and the season is re-simulated (20,000 runs, same random draws); the gain shown is the drop in title odds that swap causes.</p>
@@ -272,7 +272,7 @@ function home(){
     <div class="hof-photo">
       <div class="champ-photo-wrap">
         <div class="champ-tag">The ASFM League · Est. 2014</div>
-        <div class="champ-photo"><img src="champions.png" alt="The ASFM League"></div>
+        <div class="champ-photo"><picture><source srcset="champions.webp" type="image/webp"><img src="champions.jpg" alt="The ASFM League" width="1156" height="1190" fetchpriority="high" decoding="async"></picture></div>
       </div>
     </div>
     <div class="hof-right">

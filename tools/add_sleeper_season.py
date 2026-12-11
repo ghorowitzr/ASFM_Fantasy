@@ -348,8 +348,8 @@ def american(p):
 def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, slots, order, rec):
     """Monte Carlo of the rest of the season: remaining regular-season weeks, seeding, playoff bracket.
 
-    Each player's expected score in a given week blends his 2026 points per game with
-    Sleeper's projection for that week (0 on a bye or when Out/IR). Each team plays its
+    Each player's expected score in a given week is 75% his 2026 points per game (games with
+    30% or fewer offensive snaps left out) and 25% Sleeper's projection for that week (0 on a bye or when Out/IR). Each team plays its
     best legal lineup; its weekly score is drawn from a normal distribution around that
     lineup's expected total, with the spread measured from this season's actual scores.
     The same model is also run as of one week earlier, to show how the odds moved.
@@ -381,10 +381,25 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             return f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
         return p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
 
+    # weekly stats: used for points per game (skipping games a player barely played) and matchup strength
+    week_stats = {w: get(f"/stats/nfl/regular/{Y}/{w}") for w in range(1, last_week + 1)}
+
     def ppg(pid):
-        st = stats.get(pid) or {}
-        gp = st.get("gp") or 0
-        return (st.get("pts_ppr") or 0) / gp if gp else 0.0, gp
+        """Points per game, leaving out games where he played 30% or fewer of his team's offensive snaps."""
+        if players.get(pid, {}).get("position") not in ("QB", "RB", "WR", "TE"):
+            st = stats.get(pid) or {}
+            gp = st.get("gp") or 0
+            return (st.get("pts_ppr") or 0) / gp if gp else 0.0, gp
+        pts = gp = 0
+        for S in week_stats.values():
+            v = S.get(pid) or {}
+            if not v.get("gp"):
+                continue
+            tm, sn = v.get("tm_off_snp") or 0, v.get("off_snp") or 0
+            if tm and sn / tm <= 0.30:
+                continue
+            pts += v.get("pts_ppr") or 0; gp += 1
+        return (pts / gp if gp else 0.0), gp
 
     def expect(pid, w):
         p = players.get(pid, {})
@@ -394,7 +409,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         avg, gp = ppg(pid)
         pr = (proj[w].get(pid) or {}).get("pts_ppr") or 0
         if pr > 0:
-            wt = 0.5 if gp >= 4 else 0.75          # lean on the projection for small samples
+            wt = 0.25 if gp >= 4 else 0.75         # 75% points per game; lean on the projection for small samples
             val = (1 - wt) * avg + wt * pr
         else:
             val = 0.6 * avg                         # active but unprojected: discounted
@@ -519,7 +534,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         opp_of[(g["week"], g["home"])] = g["away"]; opp_of[(g["week"], g["away"])] = g["home"]
     allowed = defaultdict(lambda: defaultdict(float)); gp_def = defaultdict(int)
     for w in range(1, last_week + 1):
-        st = get(f"/stats/nfl/regular/{Y}/{w}")
+        st = week_stats[w]
         for t in {t for (wk, t) in opp_of if wk == w}:
             gp_def[t] += 1
         for pid, v in st.items():

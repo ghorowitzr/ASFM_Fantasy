@@ -143,6 +143,7 @@ function odds(){
       <span class="nq-sp"></span><span>${O.sims.toLocaleString()} SIMS · σ ${O.weeklySD} PTS · THRU WK ${O.throughWeek}</span><span class="nq-clock" id="nqClock"></span></div>
     <div class="nq-tape"><div class="nq-tape-in">${tape}${tape}</div></div>
     <h1 class="nq-h"><span>Live Winner Odds</span></h1>
+    <p class="nq-sub">Every team's chance to win the ${O.year} championship, from ${O.sims.toLocaleString()} simulations of ${reg.length?`Week ${reg.join(', ')} and `:''}the ${O.playoffTeams}-team playoffs (Weeks ${po[0]}–${po[po.length-1]})</p>
     <div class="nq-tiles">
       ${tile('Favorite',`${sym(fav)} ${pct(fav.pChamp)}`,`${esc(fav.manager)} · ${ml(fav.american,fav.pChamp)}`,'gold',fav)}
       ${gain?tile('Top gainer',`${sym(gain)} ▲${chgOf(gain).toFixed(1)}`,`${esc(gain.manager)} · now ${pct(gain.pChamp)}`,'up',gain):''}

@@ -75,8 +75,8 @@ function liveBanner(){
   if(!LIVE_YEAR) return '';
   const s = L.seasons[LIVE_YEAR], top = s.teams.slice(0,3);
   return `<div class="section-t">${LIVE_YEAR} Season · Live</div>
-  <div class="panel" style="padding:18px 20px;cursor:pointer" onclick="location.hash='#/season/${LIVE_YEAR}'">
-    <p class="sub" style="margin:0 0 12px">In progress on Sleeper — standings through Week ${s.throughWeek}. Click for the full table, weekly results and lineups.</p>
+  <div class="panel" style="padding:18px 20px;cursor:pointer" onclick="location.hash='${L.liveOdds?'#/odds':'#/season/'+LIVE_YEAR}'">
+    <p class="sub" style="margin:0 0 12px">In progress on Sleeper — standings through Week ${s.throughWeek}. ${L.liveOdds?'Click for live title odds and your bracket.':'Click for the full table, weekly results and lineups.'}</p>
     <div style="display:flex;gap:18px;flex-wrap:wrap">${top.map(t=>`<div style="display:flex;align-items:center;gap:10px">
       ${rankBadge(t.rank,s.teams.length)}${logo(t.logo,t.teamName,36)}
       <div><div style="font-weight:800">${esc(t.manager)}</div><div style="color:var(--muted);font-size:13px">${esc(t.teamName)} · ${recStr(t)}</div></div></div>`).join("")}</div>
@@ -122,8 +122,8 @@ function odds(){
   const pc = p => p===0?'<span class="nq-dim">—</span>':(p>=0.9995?'>99.9%':p<0.001?'<0.1%':num(+(p*100).toFixed(1),1,'%'));
   const rows = O.teams.map((t,i)=>{const c=chgOf(t), d=dirCls(c), dead=t.pChamp===0;
     return `<tr class="nq-row ${dead?'dead':''} flash-${d}" style="animation-delay:${(0.08*i).toFixed(2)}s">
-      <td><span class="nq-sym">${sym(t)}</span></td>
-      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,42)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)} · ${recStr(t)} · #${t.seedNow} seed</div></div></div></td>
+      <td class="nq-symc"><span class="nq-sym">${sym(t)}</span></td>
+      <td class="nq-teamc"><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,42)}<div class="nq-tm"><div class="tn">${esc(t.manager)}</div><div class="mn"><span class="nq-tname">${esc(t.teamName)}</span><span class="nq-rec">${recStr(t)}·#${t.seedNow}</span></div></div></div></td>
       <td class="num nq-pri nq-last">${dead?'<span class="nq-dim">HALTED</span>':t.pChamp<0.001?'<0.1%':num(+(t.pChamp*100).toFixed(1),1,'%')}</td>
       <td class="num nq-pri nq-chg ${d}">${t.prevChamp==null||dead&&!t.prevChamp?'<span class="nq-dim">—</span>':`${arrow(c)} ${c>0?'+':''}${c.toFixed(1)}`}</td>
       <td class="num nq-pri nq-ml ${dead?'':'live'}">${ml(t.american,t.pChamp)}</td>
@@ -142,7 +142,7 @@ function odds(){
     <div class="nq-status"><span class="nq-live"><i></i>LIVE</span><span>ASFM-${String(O.year).slice(2)} · CHAMPIONSHIP EXCHANGE</span>
       <span class="nq-sp"></span><span>${O.sims.toLocaleString()} SIMS · σ ${O.weeklySD} PTS · THRU WK ${O.throughWeek}</span><span class="nq-clock" id="nqClock"></span></div>
     <div class="nq-tape"><div class="nq-tape-in">${tape}${tape}</div></div>
-    <h1 class="nq-h">${O.year} Title Odds</h1>
+    <h1 class="nq-h"><span>Live Winner Odds</span></h1>
     <p class="nq-sub">Every team's chance to win the ${O.year} championship, from ${O.sims.toLocaleString()} simulations of ${reg.length?`Week ${reg.join(', ')} and `:''}the ${O.playoffTeams}-team playoffs (Weeks ${po[0]}–${po[po.length-1]}). Change = move in title odds since before Week ${O.throughWeek}. Updated ${esc(upd)}.</p>
     <div class="nq-tiles">
       ${tile('Favorite',`${sym(fav)} ${pct(fav.pChamp)}`,`${esc(fav.manager)} · ${ml(fav.american,fav.pChamp)}`,'gold',fav)}
@@ -151,7 +151,7 @@ function odds(){
       ${tile('Field',`${live.length} live · ${off.length} off`,`${O.playoffTeams} playoff spots`)}
     </div>
     <div class="nq-board"><table><thead><tr>
-      <th>Sym</th><th>Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
+      <th class="nq-symc">Sym</th><th class="nq-teamc">Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
       <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th class="nq-fit">Key Player</th><th class="nq-fit">Playoff Matchups</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
   </div>
@@ -313,7 +313,7 @@ function home(){
   ${liveBanner()}
   <div class="section-t">The Trophy Case</div>
   <div class="trophy-grid">
-    ${LIVE_YEAR?`<div class="trophy pending ${window.__trophyPlayed?'':'pop-stagger'}" onclick="location.hash='#/season/${LIVE_YEAR}'">
+    ${LIVE_YEAR?`<div class="trophy pending ${window.__trophyPlayed?'':'pop-stagger'}" onclick="location.hash='${L.liveOdds?'#/odds':'#/season/'+LIVE_YEAR}'">
         <span class="champ-ribbon">Champion</span>
         <span class="gloss"></span>
         <div class="ty">${LIVE_YEAR}</div>

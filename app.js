@@ -100,7 +100,7 @@ function keyCell(t){
   return `<div class="nq-key" title="Without ${esc(k.name)}, ${esc(t.manager)}'s title odds would drop by ${g.toFixed(1)} points. He's worth about ${k.ptsOverRepl} pts/wk over the best free agent.">
     <img src="${img}" alt="" onerror="this.style.visibility='hidden'">
     <div><div class="nq-kn">${esc(k.pos==='DEF'?k.name:k.name.replace(/^(\S)\S*\s+/,'$1. '))} <span class="pos ${k.pos}">${esc(k.pos)}</span></div>
-    <div class="nq-kg">${g<0.05?'<0.1%':'+'+g.toFixed(1)+'%'} <small>title</small></div></div></div>`;
+    <div class="nq-kg">${g<0.05?'<0.1%':'+'+g.toFixed(1)+'%'}</div></div></div>`;
 }
 /* playoff matchups: how soft the NFL defenses facing this team's starters are, Weeks 15-17 */
 function mupCell(t){

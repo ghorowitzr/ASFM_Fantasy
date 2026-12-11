@@ -618,3 +618,5 @@ select.sel:focus{outline:1px solid var(--gold)}
 .nq-kn{max-width:112px}
 .nq-mb{width:38px}
 .nq-sym{padding:3px 5px;font-size:11px}
+.nq-kg{color:#8a96a4;font-weight:600;font-size:13px}
+.nq-kn{max-width:none}

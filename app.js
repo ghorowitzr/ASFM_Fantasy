@@ -143,6 +143,9 @@ function odds(){
       <th>Sym</th><th>Team</th><th class="num">Proj/Wk</th><th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th>
       <th class="num">Title</th><th class="num">Chg</th><th class="num">Odds</th><th class="num">Dec</th><th class="num">Path</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
+    <div class="nq-sec">Your bracket · pick every game</div>
+    <p class="nq-sub" style="margin-top:-2px">The playoff bracket as it stands today (seeds through Week ${O.throughWeek}). Click a team to send it through; the % is the model's chance it wins that game. Change an early pick and the later rounds reset.</p>
+    <div id="nqBrk">${pickBracket()}</div>
     ${games?`<div class="nq-sec">Week ${reg[0]} · Moneylines</div><div class="nq-games">${games}</div>`:''}
     <div class="nq-sec">Prospectus · how the odds are made</div>
     <div class="nq-method">
@@ -153,6 +156,70 @@ function odds(){
     </div>
   </div>`;
 }
+/* ---- interactive prediction bracket ---- */
+const BRK_KEY = 'asfm-bracket-'+((L.liveOdds||{}).year||'');
+let BRK = (()=>{ try{ return JSON.parse(localStorage.getItem(BRK_KEY))||{}; }catch(e){ return {}; } })();
+const saveBrk = ()=>{ try{ localStorage.setItem(BRK_KEY, JSON.stringify(BRK)); }catch(e){} };
+function erf(x){ const t=1/(1+0.3275911*Math.abs(x)); const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x); return x>=0?y:-y; }
+function winP(a,b,wk){ const O=L.liveOdds; const d=(a.proj[wk]||0)-(b.proj[wk]||0); return 0.5*(1+erf(d/(O.weeklySD*Math.SQRT2*Math.SQRT2))); }
+function brkSeeds(){
+  const O=L.liveOdds; const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
+  return by;
+}
+function pickBracket(){
+  const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
+  if(O.playoffTeams!==8 || Object.keys(S).length<8) return '<p class="nq-sub">Bracket unavailable for this format.</p>';
+  const T = id => O.teams.find(t=>t.teamId===id);
+  const qf = [[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[S[a],S[b]]);
+  const qfW = qf.map((g,i)=>BRK['q'+i] && g.some(t=>t.teamId===BRK['q'+i]) ? T(BRK['q'+i]) : null);
+  const sf = [[qfW[0],qfW[1]],[qfW[2],qfW[3]]];
+  const sfW = sf.map((g,i)=>BRK['s'+i] && g.some(t=>t&&t.teamId===BRK['s'+i]) ? T(BRK['s'+i]) : null);
+  const fin = [sfW[0],sfW[1]];
+  const champ = BRK.f && fin.some(t=>t&&t.teamId===BRK.f) ? T(BRK.f) : null;
+  const slot = (t,opp,key,picked,wk) => {
+    if(!t) return `<div class="bk-slot empty"><span class="bk-tbd">Winner TBD</span></div>`;
+    const p = opp ? winP(t,opp,wk) : null, won = picked && picked.teamId===t.teamId, lost = picked && !won;
+    return `<div class="bk-slot ${won?'won':''} ${lost?'lost':''} ${opp?'clickable':''}" ${opp?`onclick="pickBrk('${key}','${t.teamId}')"`:''}>
+      <span class="bk-seed">${t.seedNow}</span>${logo(t.logo,t.teamName,24)}
+      <span class="bk-name"><b>${esc(t.manager)}</b><small>${esc(t.teamName)}</small></span>
+      <span class="bk-p">${p==null?'':Math.round(p*100)+'%'}</span></div>`;
+  };
+  const game = (pair,key,picked,wk) => `<div class="bk-game">${slot(pair[0],pair[1],key,picked,wk)}${slot(pair[1],pair[0],key,picked,wk)}</div>`;
+  const done = !!champ;
+  return `<div class="bk-wrap">
+    <div class="bk-col"><div class="bk-lbl">Quarterfinals · Wk ${po[0]}</div>${qf.map((g,i)=>game(g,'q'+i,qfW[i],po[0])).join('')}</div>
+    <div class="bk-col mid"><div class="bk-lbl">Semifinals · Wk ${po[1]}</div>${sf.map((g,i)=>game(g,'s'+i,sfW[i],po[1])).join('')}</div>
+    <div class="bk-col mid2"><div class="bk-lbl">Championship · Wk ${po[2]}</div>${game(fin,'f',champ,po[2])}</div>
+    <div class="bk-col"><div class="bk-lbl">Champion</div>
+      <div class="bk-champ ${done?'done':''}">
+        ${done?`<div class="bk-crown">🏆</div>${logo(champ.logo,champ.teamName,96)}
+          <div class="bk-cn">${esc(champ.manager)}</div><div class="bk-ct">${esc(champ.teamName)}</div>
+          <div class="bk-cl">Your ${O.year} champion · model gives ${champ.pChamp<0.001?'<0.1%':(champ.pChamp*100).toFixed(1)+'%'} (${ml(champ.american,champ.pChamp)})</div>`
+        :`<div class="bk-q">?</div><div class="bk-ct">Pick every game to crown your champion</div>`}
+      </div>
+      <div class="bk-btns"><button class="nq-btn" onclick="autoBrk()">Auto-pick favorites</button><button class="nq-btn ghost" onclick="resetBrk()">Reset</button></div>
+    </div>
+  </div>`;
+}
+const redrawBrk = ()=>{ const el=document.getElementById('nqBrk'); if(el) el.innerHTML=pickBracket(); saveBrk(); };
+window.pickBrk = (key,id)=>{
+  const prev=BRK[key]; BRK[key]=id;
+  if(prev && prev!==id){   // the team knocked out by this change can't still be advancing later
+    const down={q0:['s0','f'],q1:['s0','f'],q2:['s1','f'],q3:['s1','f'],s0:['f'],s1:['f'],f:[]}[key]||[];
+    down.forEach(k=>{ if(BRK[k]===prev) delete BRK[k]; });
+  }
+  redrawBrk();
+};
+window.resetBrk = ()=>{ BRK={}; redrawBrk(); };
+window.autoBrk = ()=>{
+  const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
+  const fav=(a,b,wk)=> winP(a,b,wk)>=0.5?a:b;
+  const q=[[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>fav(S[a],S[b],po[0]));
+  q.forEach((t,i)=>BRK['q'+i]=t.teamId);
+  const s=[fav(q[0],q[1],po[1]),fav(q[2],q[3],po[1])]; s.forEach((t,i)=>BRK['s'+i]=t.teamId);
+  BRK.f=fav(s[0],s[1],po[2]).teamId; redrawBrk();
+};
+
 /* odds page: count-up numbers, live clock, periodic quote flashes */
 function initOdds(){
   clearInterval(window.__nqClock); clearInterval(window.__nqFlash);

@@ -83,47 +83,97 @@ function liveBanner(){
   </div>`;
 }
 
-/* ============ LIVE ODDS ============ */
+/* ============ LIVE ODDS (exchange / stock-ticker theme) ============ */
 const pct = p => p>=0.9995?'>99.9%':(p>0&&p<0.001?'<0.1%':(p*100).toFixed(1)+'%');
 const ml = (a,p) => p===0||a==null ? 'OFF' : (p<0.001 ? '+99900' : (a>0?'+':'')+a);
 const dec = p => p===0 ? '—' : (p<0.001 ? '1000+' : (1/p).toFixed(2));
+const TICKERS = {"9021082":"HRWZ","12474094":"VDYA","9378328":"DSTR","14491182":"MATT","9453262":"MRTZ","27058254":"HECT",
+  "12455728":"DLEO","12483028":"PACH","5822782":"SCTT","10520169":"MRCS","35264419":"GRDO","9017621":"RODR"};
+const sym = t => TICKERS[t.userId] || (t.manager||'?').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+const chgOf = t => t.prevChamp==null ? 0 : (t.pChamp - t.prevChamp)*100;     // percentage points
+const arrow = c => c>0.05?'▲':(c<-0.05?'▼':'■');
+const dirCls = c => c>0.05?'up':(c<-0.05?'dn':'flat');
+function spark(t){
+  const v=[t.pPlayoffs,t.pSemis,t.pFinal,t.pChamp], W=74, H=24;
+  const pts=v.map((y,i)=>`${(2+i*(W-4)/3).toFixed(1)},${(H-2-y*(H-4)).toFixed(1)}`).join(' ');
+  return `<svg class="nq-spark ${dirCls(chgOf(t))}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline points="${pts}"/><circle cx="${W-2}" cy="${(H-2-v[3]*(H-4)).toFixed(1)}" r="2.2"/></svg>`;
+}
 function odds(){
   const O = L.liveOdds; if(!O) return `<p>No live season.</p>`;
   const reg = O.weeksLeft.filter(w=>w<O.playoffWeekStart), po = O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
-  const maxC = Math.max(...O.teams.map(t=>t.pChamp), 0.01);
   const upd = new Date(O.generated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const poAvg = t => po.reduce((a,w)=>a+t.proj[w],0)/po.length;
-  const cellP = (p,strong) => `<td class="num" style="${p===0?'color:var(--muted2)':strong?'font-weight:800':''}">${p===0?'—':pct(p)}</td>`;
-  const rows = O.teams.map((t,i)=>`<tr${t.pChamp===0?' style="opacity:.55"':''}>
-      <td>${rankBadge(i+1,0)}</td>
-      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,30)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)}</div></div></div></td>
-      <td class="num">${recStr(t)}</td>
-      <td class="num" style="color:var(--muted)">#${t.seedNow}</td>
-      <td class="num">${poAvg(t).toFixed(1)}</td>
-      ${cellP(t.pPlayoffs)}${cellP(t.pSemis)}${cellP(t.pFinal)}
-      <td class="num"><div class="odds-bar"><div class="bf grow" data-w="${Math.max(t.pChamp?2:0,100*t.pChamp/maxC)}%" style="width:0"></div><span>${t.pChamp===0?'—':pct(t.pChamp)}</span></div></td>
-      <td class="num mono" style="font-weight:800;color:${t.pChamp===0?'var(--muted2)':'var(--gold)'}">${ml(t.american,t.pChamp)}</td>
-      <td class="num mono">${dec(t.pChamp)}</td>
-    </tr>`).join("");
+  const live = O.teams.filter(t=>t.pChamp>0), off = O.teams.filter(t=>t.pChamp===0);
+  const movers = O.teams.filter(t=>t.prevChamp!=null).slice().sort((a,b)=>chgOf(b)-chgOf(a));
+  const gain = movers[0], loss = movers[movers.length-1], fav = O.teams[0];
+  const tape = O.teams.map(t=>{const c=chgOf(t);return `<span class="nq-tk ${t.pChamp===0?'off':dirCls(c)}"><b>${sym(t)}</b> ${t.pChamp===0?'OFF':pct(t.pChamp)} <i>${t.pChamp===0?'':arrow(c)+Math.abs(c).toFixed(1)}</i> <em>${ml(t.american,t.pChamp)}</em></span>`;}).join('');
+  const num = (v,d,suf='') => `<span class="nq-num" data-num="${v}" data-dec="${d}" data-suf="${suf}">${(0).toFixed(d)}${suf}</span>`;
+  const pc = p => p===0?'<span class="nq-dim">—</span>':(p>=0.9995?'>99.9%':p<0.001?'<0.1%':num(+(p*100).toFixed(1),1,'%'));
+  const rows = O.teams.map((t,i)=>{const c=chgOf(t), d=dirCls(c), dead=t.pChamp===0;
+    return `<tr class="nq-row ${dead?'dead':''} flash-${d}" style="animation-delay:${(0.08*i).toFixed(2)}s">
+      <td><span class="nq-sym">${sym(t)}</span></td>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,26)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)} · ${recStr(t)} · #${t.seedNow} seed</div></div></div></td>
+      <td class="num">${num(+poAvg(t).toFixed(1),1)}</td>
+      <td class="num">${pc(t.pPlayoffs)}</td><td class="num">${pc(t.pSemis)}</td><td class="num">${pc(t.pFinal)}</td>
+      <td class="num nq-last">${dead?'<span class="nq-dim">HALTED</span>':t.pChamp<0.001?'<0.1%':num(+(t.pChamp*100).toFixed(1),1,'%')}</td>
+      <td class="num nq-chg ${d}">${t.prevChamp==null||dead&&!t.prevChamp?'<span class="nq-dim">—</span>':`${arrow(c)} ${c>0?'+':''}${c.toFixed(1)}`}</td>
+      <td class="num nq-ml ${dead?'':'live'}">${ml(t.american,t.pChamp)}</td>
+      <td class="num">${dec(t.pChamp)}</td>
+      <td class="num">${dead?'':spark(t)}</td>
+    </tr>`;}).join("");
   const games = O.games.map(g=>{
-    const side=(t,p,m,pr)=>`<div class="wg-side ${p>=0.5?'win':''}">${logo(t.logo,t.teamName,26)}
-      <span class="wg-n">${esc(t.manager)} <span class="wg-t">proj ${pr.toFixed(1)}</span></span>
-      <span class="wg-p mono">${(m>0?'+':'')+m}<small style="display:block;font-size:11px;color:var(--muted)">${pct(p)}</small></span></div>`;
-    return `<div class="wk-game">${side(g.t1,g.p1,g.ml1,g.proj1)}${side(g.t2,g.p2,g.ml2,g.proj2)}</div>`;}).join("");
-  return `<h1 class="page">Live Odds · ${O.year} Championship</h1>
-    <p class="sub">Who wins the ${O.year} title, from ${O.sims.toLocaleString()} simulations of the rest of the season${reg.length?` (Week ${reg.join(', ')}, then `:' ('}the ${O.playoffTeams}-team playoffs in Weeks ${po[0]}–${po[po.length-1]}). Standings through Week ${O.throughWeek}; updated ${esc(upd)}.</p>
-    <div class="tbl-wrap"><table class="odds-tbl"><thead><tr>
-      <th>#</th><th>Team</th><th class="num">W-L</th><th class="num">Seed now</th><th class="num">Proj / playoff wk</th>
-      <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Title</th>
-      <th class="num">Odds (US)</th><th class="num">Decimal</th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${games?`<div class="section-t">Week ${reg[0]} Moneylines</div><p class="sub" style="margin-top:-6px">Win probability and fair moneyline for the last regular-season week.</p><div class="week-games">${games}</div>`:''}
-    <div class="section-t">How the odds are made</div>
-    <div class="panel" style="padding:18px 22px;line-height:1.6">
-      <p style="margin:0 0 10px"><b>Player value.</b> For every remaining week, each rostered player's expected score blends his ${O.year} points per game (full PPR) with Sleeper's projection for that specific week — 50/50, or 25/75 toward the projection for players with fewer than four games. Byes and players listed Out/IR count as zero; Doubtful players at 30%.</p>
-      <p style="margin:0 0 10px"><b>Team strength.</b> Each team is assumed to start its best legal lineup (QB, 2 RB, 2 WR, TE, FLEX, K, DEF) from its current roster. That gives an expected score for each week; actual weekly scores swing around it with a standard deviation of <b>${O.weeklySD} points</b>, measured from how much teams' real scores varied around their own averages this season.</p>
-      <p style="margin:0 0 10px"><b>Simulation.</b> ${O.sims.toLocaleString()} Monte Carlo runs play out the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket (1v8, 4v5, 3v6, 2v7, no reseeding). "Title" is the share of runs each team won.</p>
-      <p style="margin:0"><b>Betting odds.</b> American and decimal odds are the <i>fair</i> conversion of each probability, with no bookmaker margin: a +400 line pays $400 on $100 and means a 20% chance. Sportsbooks would shade these lines shorter. Teams marked OFF are eliminated.</p>
-    </div>`;
+    const side=(t,p,m,pr)=>`<div class="nq-bet ${p>=0.5?'fav':'dog'}">${logo(t.logo,t.teamName,24)}
+      <div class="nq-bn"><b>${esc(t.manager)}</b><small>proj ${pr.toFixed(1)}</small></div>
+      <div class="nq-bp">${pct(p)}</div><div class="nq-bml">${(m>0?'+':'')+m}</div></div>`;
+    return `<div class="nq-game">${side(g.t1,g.p1,g.ml1,g.proj1)}${side(g.t2,g.p2,g.ml2,g.proj2)}</div>`;}).join("");
+  const tile = (lbl,big,small,cls='') => `<div class="nq-tile ${cls}"><div class="nq-tl">${lbl}</div><div class="nq-tb">${big}</div><div class="nq-ts">${small}</div></div>`;
+  return `<div class="nq">
+    <div class="nq-status"><span class="nq-live"><i></i>LIVE</span><span>ASFM-${String(O.year).slice(2)} · CHAMPIONSHIP EXCHANGE</span>
+      <span class="nq-sp"></span><span>${O.sims.toLocaleString()} SIMS · σ ${O.weeklySD} PTS · THRU WK ${O.throughWeek}</span><span class="nq-clock" id="nqClock"></span></div>
+    <div class="nq-tape"><div class="nq-tape-in">${tape}${tape}</div></div>
+    <h1 class="nq-h">${O.year} Title Odds</h1>
+    <p class="nq-sub">Every team's chance to win the ${O.year} championship, from ${O.sims.toLocaleString()} simulations of ${reg.length?`Week ${reg.join(', ')} and `:''}the ${O.playoffTeams}-team playoffs (Weeks ${po[0]}–${po[po.length-1]}). CHG = move in title odds since before Week ${O.throughWeek}. Updated ${esc(upd)}.</p>
+    <div class="nq-tiles">
+      ${tile('Favorite',`${sym(fav)} ${pct(fav.pChamp)}`,`${esc(fav.manager)} · ${ml(fav.american,fav.pChamp)}`,'gold')}
+      ${gain?tile('Top gainer',`${sym(gain)} ▲${chgOf(gain).toFixed(1)}`,`${esc(gain.manager)} · now ${pct(gain.pChamp)}`,'up'):''}
+      ${loss?tile('Top loser',`${sym(loss)} ▼${Math.abs(chgOf(loss)).toFixed(1)}`,`${esc(loss.manager)} · now ${loss.pChamp?pct(loss.pChamp):'OFF'}`,'dn'):''}
+      ${tile('Field',`${live.length} live · ${off.length} off`,`${O.playoffTeams} playoff spots`)}
+    </div>
+    <div class="nq-board"><table><thead><tr>
+      <th>Sym</th><th>Team</th><th class="num">Proj/Wk</th><th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th>
+      <th class="num">Title</th><th class="num">Chg</th><th class="num">Odds</th><th class="num">Dec</th><th class="num">Path</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    ${games?`<div class="nq-sec">Week ${reg[0]} · Moneylines</div><div class="nq-games">${games}</div>`:''}
+    <div class="nq-sec">Prospectus · how the odds are made</div>
+    <div class="nq-method">
+      <p><b>&gt; PLAYER VALUE.</b> For each remaining week, every rostered player's expected score blends his ${O.year} points per game (full PPR) with Sleeper's projection for that week: 50/50, or 25/75 toward the projection for players with fewer than four games. Byes and Out/IR players count as zero; Doubtful players at 30%.</p>
+      <p><b>&gt; TEAM STRENGTH.</b> Each team starts its best legal lineup (QB, 2 RB, 2 WR, TE, FLEX, K, DEF) from its current roster. Weekly scores swing around that expected total with a standard deviation of ${O.weeklySD} points, which is how much teams' real scores varied around their own averages this season.</p>
+      <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket: 1v8, 4v5, 3v6, 2v7, no reseeding. TITLE is the share of runs each team won. PATH traces playoffs → semis → final → title.</p>
+      <p><b>&gt; ODDS.</b> American and decimal odds are the fair, no-vig conversion of each probability: +400 pays $400 on $100 and means a 20% chance. A sportsbook would shade these shorter. OFF / HALTED = eliminated.</p>
+    </div>
+  </div>`;
+}
+/* odds page: count-up numbers, live clock, periodic quote flashes */
+function initOdds(){
+  clearInterval(window.__nqClock); clearInterval(window.__nqFlash);
+  const root=document.querySelector('.nq'); if(!root) return;
+  const clk=document.getElementById('nqClock');
+  const tick=()=>{ if(clk) clk.textContent=new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}); };
+  tick(); window.__nqClock=setInterval(tick,1000);
+  const t0=performance.now(), dur=1300;
+  root.querySelectorAll('.nq-num').forEach((el,k)=>{
+    const v=+el.dataset.num, d=+el.dataset.dec, suf=el.dataset.suf||'', delay=Math.min(900,k*12);
+    const step=now=>{ const x=Math.min(1,Math.max(0,(now-t0-delay)/dur)), e=1-Math.pow(1-x,3);
+      el.textContent=(v*e).toFixed(d)+suf; if(x<1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  const rows=[...root.querySelectorAll('.nq-row:not(.dead)')];
+  window.__nqFlash=setInterval(()=>{
+    if(!document.body.contains(root)){ clearInterval(window.__nqFlash); return; }
+    const r=rows[Math.floor(Math.random()*rows.length)]; if(!r) return;
+    const cell=r.querySelector('.nq-ml'); if(!cell) return;
+    cell.classList.remove('blip'); void cell.offsetWidth; cell.classList.add('blip');
+  },1400);
 }
 
 /* ============ HOME / HALL OF FAME ============ */
@@ -1124,6 +1174,7 @@ function render(opts){
   animateBars();
   attachTilt();
   initTrophyFx();
+  initOdds();
 }
 /* grow bars from 0 to their target width */
 function animateBars(){

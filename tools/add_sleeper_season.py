@@ -491,7 +491,6 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
 
     # ---- key player: how much title equity each team gets from its most important player ----
     KS = 20000
-    base_k = simulate(last_week, means, KS)["champ"]
     # replacement level = the best free agents a manager could pick up off waivers
     owned = {p for r in rosters.values() for p in (r.get("players") or [])}
     fa_pool = []
@@ -506,20 +505,28 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         if now_["champ"][i] <= 0:
             continue
         roster = rosters[r].get("players") or []
+        # Both sides of the comparison get the same waiver wire, so a free agent who would also
+        # upgrade some other weak spot (say, a better TE) doesn't get credited against this player.
+        full = roster + fa_pool
         starters = set()
         for w in weeks_left:
             starters |= best_lineup(roster, w, True)[1]
+        with_fa = {w: best_lineup(full, w) for w in all_weeks}
         drops = []
         for pid in starters:
-            rest = [p for p in roster if p != pid] + fa_pool
-            loss = sum(means[w][i] - best_lineup(rest, w) for w in weeks_left)
+            rest = [p for p in full if p != pid]
+            loss = sum(with_fa[w] - best_lineup(rest, w) for w in weeks_left)
             drops.append((loss, pid, rest))
+        M1 = {w: means[w].copy() for w in all_weeks}
+        for w in all_weeks:
+            M1[w][i] = with_fa[w]
+        base_i = float(simulate(last_week, M1, KS)["champ"][i])
         best = None
         for loss, pid, rest in sorted(drops, key=lambda d: -d[0])[:3]:
             M2 = {w: means[w].copy() for w in all_weeks}
             for w in all_weeks:
                 M2[w][i] = best_lineup(rest, w)
-            gain = float(base_k[i] - simulate(last_week, M2, KS)["champ"][i])
+            gain = float(base_i - simulate(last_week, M2, KS)["champ"][i])
             if best is None or gain > best[0]:
                 best = (gain, pid, loss)
         if best:

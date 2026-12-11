@@ -93,10 +93,21 @@ const sym = t => TICKERS[t.userId] || (t.manager||'?').toUpperCase().replace(/[^
 const chgOf = t => t.prevChamp==null ? 0 : (t.pChamp - t.prevChamp)*100;     // percentage points
 const arrow = c => c>0.05?'▲':(c<-0.05?'▼':'■');
 const dirCls = c => c>0.05?'up':(c<-0.05?'dn':'flat');
-function spark(t){
-  const v=[t.pPlayoffs,t.pSemis,t.pFinal,t.pChamp], W=74, H=24;
-  const pts=v.map((y,i)=>`${(2+i*(W-4)/3).toFixed(1)},${(H-2-y*(H-4)).toFixed(1)}`).join(' ');
-  return `<svg class="nq-spark ${dirCls(chgOf(t))}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline points="${pts}"/><circle cx="${W-2}" cy="${(H-2-v[3]*(H-4)).toFixed(1)}" r="2.2"/></svg>`;
+function keyCell(t){
+  const k=t.keyPlayer; if(!k) return '';
+  const img = k.pos==='DEF' ? `https://sleepercdn.com/images/team_logos/nfl/${String(k.id).toLowerCase()}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${k.id}.jpg`;
+  const g=k.gain*100;
+  return `<div class="nq-key" title="Without ${esc(k.name)}, ${esc(t.manager)}'s title odds would drop by ${g.toFixed(1)} points. He's worth about ${k.ptsOverRepl} pts/wk over the best free agent.">
+    <img src="${img}" alt="" onerror="this.style.visibility='hidden'">
+    <div><div class="nq-kn">${esc(k.pos==='DEF'?k.name:k.name.replace(/^(\S)\S*\s+/,'$1. '))} <span class="pos ${k.pos}">${esc(k.pos)}</span></div>
+    <div class="nq-kg">${g<0.05?'<0.1%':'+'+g.toFixed(1)+'%'} <small>title</small></div></div></div>`;
+}
+/* playoff matchups: how soft the NFL defenses facing this team's starters are, Weeks 15-17 */
+function mupCell(t){
+  const m=t.matchups||[];
+  const cls=e=> e>=5?'e2':e>=2?'e1':e>-2?'e0':e>-5?'h1':'h2';
+  return `<div class="nq-mup">${m.map(x=>`<div class="nq-mb ${cls(x.ease)}" title="Week ${x.week}: starters' opponents allow ${Math.abs(x.ease).toFixed(1)}% ${x.ease>=0?'more':'fewer'} points than average">
+    <small>WK${x.week}</small><b>${Math.round(x.ease)>0?'+':''}${Math.round(x.ease)===0?0:Math.round(x.ease)}%</b></div>`).join('')}</div>`;
 }
 function odds(){
   const O = L.liveOdds; if(!O) return `<p>No live season.</p>`;
@@ -112,14 +123,14 @@ function odds(){
   const rows = O.teams.map((t,i)=>{const c=chgOf(t), d=dirCls(c), dead=t.pChamp===0;
     return `<tr class="nq-row ${dead?'dead':''} flash-${d}" style="animation-delay:${(0.08*i).toFixed(2)}s">
       <td><span class="nq-sym">${sym(t)}</span></td>
-      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,44)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)} · ${recStr(t)} · #${t.seedNow} seed</div></div></div></td>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,42)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)} · ${recStr(t)} · #${t.seedNow} seed</div></div></div></td>
       <td class="num nq-pri nq-last">${dead?'<span class="nq-dim">HALTED</span>':t.pChamp<0.001?'<0.1%':num(+(t.pChamp*100).toFixed(1),1,'%')}</td>
       <td class="num nq-pri nq-chg ${d}">${t.prevChamp==null||dead&&!t.prevChamp?'<span class="nq-dim">—</span>':`${arrow(c)} ${c>0?'+':''}${c.toFixed(1)}`}</td>
       <td class="num nq-pri nq-ml ${dead?'':'live'}">${ml(t.american,t.pChamp)}</td>
       <td class="num nq-sec2">${pc(t.pPlayoffs)}</td><td class="num nq-sec2">${pc(t.pSemis)}</td><td class="num nq-sec2">${pc(t.pFinal)}</td>
       <td class="num nq-sec2">${num(+poAvg(t).toFixed(1),1)}</td>
-      <td class="num nq-sec2">${dec(t.pChamp)}</td>
-      <td class="num">${dead?'':spark(t)}</td>
+      <td>${dead?'':keyCell(t)}</td>
+      <td>${mupCell(t)}</td>
     </tr>`;}).join("");
   const games = O.games.map(g=>{
     const side=(t,p,m,pr)=>`<div class="nq-bet ${p>=0.5?'fav':'dog'}">${logo(t.logo,t.teamName,24)}
@@ -141,7 +152,7 @@ function odds(){
     </div>
     <div class="nq-board"><table><thead><tr>
       <th>Sym</th><th>Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
-      <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th class="num">Decimal</th><th class="num">Path</th></tr></thead>
+      <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th>Key Player</th><th>Playoff Matchups</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
   </div>
   <div class="section-t">Your Bracket · Pick Every Game</div>
@@ -153,7 +164,9 @@ function odds(){
     <div class="nq-method">
       <p><b>&gt; PLAYER VALUE.</b> For each remaining week, every rostered player's expected score blends his ${O.year} points per game (full PPR) with Sleeper's projection for that week: 50/50, or 25/75 toward the projection for players with fewer than four games. Byes and Out/IR players count as zero; Doubtful players at 30%.</p>
       <p><b>&gt; TEAM STRENGTH.</b> Each team starts its best legal lineup (QB, 2 RB, 2 WR, TE, FLEX, K, DEF) from its current roster. Weekly scores swing around that expected total with a standard deviation of ${O.weeklySD} points, which is how much teams' real scores varied around their own averages this season.</p>
-      <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket: 1v8, 4v5, 3v6, 2v7, no reseeding. % ODDS is the share of runs each team won. PATH traces playoffs → semis → final → title.</p>
+      <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket: 1v8, 4v5, 3v6, 2v7, no reseeding. % ODDS is the share of runs each team won.</p>
+      <p><b>&gt; KEY PLAYER.</b> The player whose presence adds the most to his team's title odds. Each of a team's top starters is swapped for the best free agent at his position and the season is re-simulated (20,000 runs, same random draws); the gain shown is the drop in title odds that swap causes.</p>
+      <p><b>&gt; PLAYOFF MATCHUPS.</b> For Weeks 15–17, how many fantasy points the NFL defenses facing each team's projected starters have allowed to that position this season, weighted by each starter's expected points. +8% = the slate is 8% softer than average (green); −8% = tougher (red).</p>
       <p><b>&gt; ODDS.</b> American and decimal odds are the fair, no-vig conversion of each probability: +400 pays $400 on $100 and means a 20% chance. A sportsbook would shade these shorter. OFF / HALTED = eliminated.</p>
     </div>
   </div>`;

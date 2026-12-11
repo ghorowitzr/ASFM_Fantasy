@@ -585,3 +585,36 @@ select.sel:focus{outline:1px solid var(--gold)}
 .bk-col{justify-content:flex-start}
 .bk-games{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:12px}
 .nq > .nq-sec:first-child{border-top:0;margin-top:18px;padding-top:0}
+
+/* key player + playoff matchup cells */
+.nq-key{display:flex;align-items:center;gap:9px;min-width:190px}
+.nq-key img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#0d1520;border:1px solid #1d2a38}
+.nq-kn{font-family:var(--font);font-weight:700;color:#fff;font-size:13px;white-space:nowrap}
+.nq-kn .pos{font-size:9.5px;padding:1px 5px;margin-left:3px;vertical-align:1px}
+.nq-kg{color:var(--nq-g);font-weight:700;font-size:15px}
+.nq-kg small{color:#7f8b99;font-weight:400;font-size:10.5px}
+.nq-mup{display:flex;gap:4px}
+.nq-mb{width:50px;border-radius:6px;padding:4px 0;text-align:center;line-height:1.15;border:1px solid transparent}
+.nq-mb small{display:block;font-size:9px;letter-spacing:.8px;opacity:.75}
+.nq-mb b{font-size:12.5px}
+.nq-mb.e2{background:rgba(0,230,118,.28);color:#b9ffd9;border-color:rgba(0,230,118,.45)}
+.nq-mb.e1{background:rgba(0,230,118,.12);color:#7df0b4}
+.nq-mb.e0{background:#101820;color:#9aa6b4}
+.nq-mb.h1{background:rgba(255,61,87,.12);color:#ff8a9a}
+.nq-mb.h2{background:rgba(255,61,87,.28);color:#ffc2cb;border-color:rgba(255,61,87,.45)}
+
+.nq-board td,.nq-board th{padding-left:8px;padding-right:8px}
+.nq-board td.nq-sec2{font-size:12px}
+.nq-key{min-width:0;gap:7px}
+.nq-key img{width:34px;height:34px}
+.nq-kn{max-width:128px;overflow:hidden;text-overflow:ellipsis}
+.nq-kn .pos{display:none}
+.nq-kg{font-size:14px}
+.nq-mb{width:42px}
+.nq-mb b{font-size:12px}
+.nq-board td,.nq-board th{padding-left:7px;padding-right:7px}
+.nq-board td.nq-pri{font-size:17px}
+.nq-board td.nq-last{font-size:19px}
+.nq-kn{max-width:112px}
+.nq-mb{width:38px}
+.nq-sym{padding:3px 5px;font-size:11px}

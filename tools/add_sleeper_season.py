@@ -375,6 +375,12 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 by[m["matchup_id"]].append(m["roster_id"])
         pairs[w] = [tuple(sorted(v)) for v in by.values() if len(v) == 2]
 
+    def pname_(pid):
+        p = players.get(pid, {})
+        if p.get("position") == "DEF":
+            return f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
+        return p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
+
     def ppg(pid):
         st = stats.get(pid) or {}
         gp = st.get("gp") or 0
@@ -394,7 +400,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             val = 0.6 * avg                         # active but unprojected: discounted
         return val * (0.3 if p.get("injury_status") == "Doubtful" else 1.0)
 
-    def best_lineup(pids, w):
+    def best_lineup(pids, w, want_ids=False):
         pool = sorted(((expect(p, w), players.get(p, {}).get("position"), p) for p in pids), reverse=True)
         used, total = set(), 0.0
         for slot in LINEUP:
@@ -402,7 +408,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 if p in used or not (pos == slot or (slot == "FLEX" and pos in FLEX_OK)):
                     continue
                 used.add(p); total += v; break
-        return total
+        return total if not want_ids else (total, used)
 
     rids = sorted(rosters)
     idx = {r: i for i, r in enumerate(rids)}
@@ -430,13 +436,14 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 w_[b] += 1 if g["p2"] > g["p1"] else 0.5 if g["p1"] == g["p2"] else 0
         return w_, pf_
 
-    def simulate(through):
+    def simulate(through, M=None, N=SIMS):
+        M = M or means
         rng = np.random.default_rng(2026 + through)
         w0, pf0 = record_through(through)
-        wins = np.tile(w0, (SIMS, 1)); pf = np.tile(pf0, (SIMS, 1))
+        wins = np.tile(w0, (N, 1)); pf = np.tile(pf0, (N, 1))
         reg_win = {}
         for w in range(through + 1, po_start):
-            sc = means[w] + sd * rng.standard_normal((SIMS, T))
+            sc = M[w] + sd * rng.standard_normal((N, T))
             pf += sc
             for a, b in pairs[w]:
                 ia, ib = idx[a], idx[b]
@@ -449,23 +456,102 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         for k in range(T):
             np.add.at(seed_sum, rank_all[:, k], k + 1)
         np.add.at(made, seeds.ravel(), 1)
-        rows = np.arange(SIMS)
+        rows = np.arange(N)
         bracket = [(0, 7), (3, 4), (2, 5), (1, 6)] if n_po == 8 else [(0, 3), (1, 2)]
-        sc = means[po_weeks[0]] + sd * rng.standard_normal((SIMS, T))
+        sc = M[po_weeks[0]] + sd * rng.standard_normal((N, T))
         alive = [np.where(sc[rows, seeds[:, a]] >= sc[rows, seeds[:, b]], seeds[:, a], seeds[:, b]) for a, b in bracket]
         for wk in po_weeks[1:]:
             for t in alive:
                 np.add.at(semis if len(alive) == 4 else final, t, 1)
-            sc = means[wk] + sd * rng.standard_normal((SIMS, T))
+            sc = M[wk] + sd * rng.standard_normal((N, T))
             alive = [np.where(sc[rows, alive[i]] >= sc[rows, alive[i + 1]], alive[i], alive[i + 1])
                      for i in range(0, len(alive), 2)]
         np.add.at(champ, alive[0], 1)
-        return {"made": made / SIMS, "semis": semis / SIMS, "final": final / SIMS, "champ": champ / SIMS,
-                "seed": seed_sum / SIMS, "reg_win": reg_win}
+        return {"made": made / N, "semis": semis / N, "final": final / N, "champ": champ / N,
+                "seed": seed_sum / N, "reg_win": reg_win}
 
     now_ = simulate(last_week)
     before = simulate(last_week - 1) if last_week >= 1 else None
     weeks_left = list(range(last_week + 1, po_start)) + po_weeks
+
+    # ---- key player: how much title equity each team gets from its most important player ----
+    KS = 20000
+    base_k = simulate(last_week, means, KS)["champ"]
+    # replacement level = the best free agents a manager could pick up off waivers
+    owned = {p for r in rosters.values() for p in (r.get("players") or [])}
+    fa_pool = []
+    for pos in ("QB", "RB", "WR", "TE", "K", "DEF"):
+        cands = [pid for pid, p in players.items() if p.get("position") == pos and pid not in owned
+                 and (p.get("team") or pos == "DEF") and (stats.get(pid) or {}).get("gp")]
+        cands.sort(key=lambda pid: -sum(expect(pid, w) for w in weeks_left))
+        fa_pool += cands[:2]
+    key = {}
+    for r in rids:
+        i = idx[r]
+        if now_["champ"][i] <= 0:
+            continue
+        roster = rosters[r].get("players") or []
+        starters = set()
+        for w in weeks_left:
+            starters |= best_lineup(roster, w, True)[1]
+        drops = []
+        for pid in starters:
+            rest = [p for p in roster if p != pid] + fa_pool
+            loss = sum(means[w][i] - best_lineup(rest, w) for w in weeks_left)
+            drops.append((loss, pid, rest))
+        best = None
+        for loss, pid, rest in sorted(drops, key=lambda d: -d[0])[:3]:
+            M2 = {w: means[w].copy() for w in all_weeks}
+            for w in all_weeks:
+                M2[w][i] = best_lineup(rest, w)
+            gain = float(base_k[i] - simulate(last_week, M2, KS)["champ"][i])
+            if best is None or gain > best[0]:
+                best = (gain, pid, loss)
+        if best:
+            gain, pid, loss = best
+            key[r] = {"id": pid, "name": pname_(pid), "pos": players.get(pid, {}).get("position"),
+                      "nflTeam": players.get(pid, {}).get("team"), "gain": round(gain, 4),
+                      "ptsOverRepl": round(loss / max(1, len(weeks_left)), 1)}
+
+    # ---- upcoming matchups: how soft each team's starters' NFL opponents are, by playoff week ----
+    opp_of = {}
+    for g in sched:
+        opp_of[(g["week"], g["home"])] = g["away"]; opp_of[(g["week"], g["away"])] = g["home"]
+    allowed = defaultdict(lambda: defaultdict(float)); gp_def = defaultdict(int)
+    for w in range(1, last_week + 1):
+        st = get(f"/stats/nfl/regular/{Y}/{w}")
+        for t in {t for (wk, t) in opp_of if wk == w}:
+            gp_def[t] += 1
+        for pid, v in st.items():
+            p = players.get(pid, {})
+            pos, nfl = p.get("position"), p.get("team")
+            if pos not in ("QB", "RB", "WR", "TE", "K", "DEF") or not nfl or not v.get("pts_ppr"):
+                continue
+            o = opp_of.get((w, nfl))
+            if o:
+                allowed[pos][o] += v["pts_ppr"]
+    factor = {}
+    for pos, d in allowed.items():
+        per = {t: d[t] / gp_def[t] for t in d if gp_def[t]}
+        avg = sum(per.values()) / len(per)
+        factor[pos] = {t: v / avg for t, v in per.items()}
+    sos = {}
+    for r in rids:
+        roster = rosters[r].get("players") or []
+        row = []
+        for w in po_weeks:
+            ids = best_lineup(roster, w, True)[1]
+            num = den = 0.0
+            for pid in ids:
+                p = players.get(pid, {})
+                pos, nfl = p.get("position"), p.get("team") or (pid if p.get("position") == "DEF" else None)
+                o = opp_of.get((w, nfl))
+                v = expect(pid, w)
+                if not o or v <= 0:
+                    continue
+                num += v * factor.get(pos, {}).get(o, 1.0); den += v
+            row.append({"week": w, "ease": round((num / den - 1) * 100, 1) if den else 0.0})
+        sos[r] = row
 
     out = []
     for r in rids:
@@ -479,7 +565,8 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                     "pFinal": round(float(now_["final"][i]), 4), "pChamp": round(pc, 4),
                     "prevChamp": round(float(before["champ"][i]), 4) if before else None,
                     "prevPlayoffs": round(float(before["made"][i]), 4) if before else None,
-                    "american": american(pc), "decimal": round(1 / pc, 2) if pc > 0 else None})
+                    "american": american(pc), "decimal": round(1 / pc, 2) if pc > 0 else None,
+                    "keyPlayer": key.get(r), "matchups": sos.get(r)})
     out.sort(key=lambda t: (-t["pChamp"], -t["pPlayoffs"], t["seedNow"]))
     games = [{"week": w, "t1": {**team[a], "teamId": str(a)}, "t2": {**team[b], "teamId": str(b)},
               "p1": round(p, 4), "p2": round(1 - p, 4), "ml1": american(p), "ml2": american(1 - p),

@@ -38,6 +38,18 @@ python3 tools/build_site.py
 - **VODE** measures how much a draft pick outperformed its slot. Expected value for a pick is the average production of the 40 same-position players drafted closest to that slot across league history.
 - **PPR normalization** — 2017 and 2023 used half-PPR scoring and 2016 was standard; all point totals feeding VODE are adjusted to a common 1-PPR scale so pass-catchers from different eras are comparable.
 
+## Sleeper seasons (2026 onward)
+
+From 2026 the league plays on Sleeper. `tools/add_sleeper_season.py` pulls the season from Sleeper's public API and merges it into `data.js`: standings, week-by-week results and lineups, rosters, the draft board, trades, head-to-head records, all-time W-L/points and the record book. While the season is running the site shows it as **in progress** (no podium, bracket or final finish yet).
+
+Run it again any time to refresh — it replaces whatever it added last time:
+
+```bash
+python3 tools/add_sleeper_season.py   # then ./publish
+```
+
+New Sleeper owners need a line in `SLEEPER_TO_MANAGER` at the top of the script.
+
 ## Deploying
 
 Pushing to `master` triggers an automatic Vercel redeploy. The included `publish` script commits and pushes in one step:

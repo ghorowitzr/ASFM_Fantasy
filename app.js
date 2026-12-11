@@ -2,6 +2,11 @@
 const L = window.LEAGUE;
 const M = L.managers;                       // uid -> manager record
 const YEARS = L.years.slice();
+/* a season still being played (Sleeper era): no champion or final finishes yet */
+const isLive = y => !!((L.seasons[y]||{}).inProgress);
+const DONE_YEARS = YEARS.filter(y => !isLive(y));
+const CUR_YEAR = YEARS[YEARS.length-1];
+const LIVE_YEAR = YEARS.find(isLive);
 const LB = L.leaderboard;                    // sorted
 const uidName = uid => (M[uid] ? M[uid].display : (uid || "?"));
 const app = document.getElementById("app");
@@ -37,8 +42,8 @@ const pmark = kind => kind==='final' ? ' 🏆' : (kind==='playoff' ? ' ⚔️' :
 const fullName = uid => (LB.find(x=>x.userId===uid)?.full) || uidName(uid);
 const shortLbl = uid => (LB.find(x=>x.userId===uid)?.short) || uidName(uid).split(" ").slice(-1)[0];
 const winsOf = uid => (LB.find(x=>x.userId===uid)?.wins) || 0;
-const isCurrent = uid => (LB.find(x=>x.userId===uid)?.yearsList||[]).includes(2025);
-/* H2H order: the 12 current (2025) owners first, then everyone else — each group by total wins */
+const isCurrent = uid => (LB.find(x=>x.userId===uid)?.yearsList||[]).includes(CUR_YEAR);
+/* H2H order: the 12 current owners first, then everyone else — each group by total wins */
 const H2H_ORDER = LB.map(e=>e.userId).sort((a,b)=>{
   const ca=isCurrent(a), cb=isCurrent(b);
   if(ca!==cb) return ca? -1 : 1;
@@ -65,9 +70,22 @@ function renderNav(active){
   if(sc) sc.scrollLeft=keepLeft;
 }
 
+/* ============ LIVE SEASON BANNER ============ */
+function liveBanner(){
+  if(!LIVE_YEAR) return '';
+  const s = L.seasons[LIVE_YEAR], top = s.teams.slice(0,3);
+  return `<div class="section-t">${LIVE_YEAR} Season · Live</div>
+  <div class="panel" style="padding:18px 20px;cursor:pointer" onclick="location.hash='#/season/${LIVE_YEAR}'">
+    <p class="sub" style="margin:0 0 12px">In progress on Sleeper — standings through Week ${s.throughWeek}. Click for the full table, weekly results and lineups.</p>
+    <div style="display:flex;gap:18px;flex-wrap:wrap">${top.map(t=>`<div style="display:flex;align-items:center;gap:10px">
+      ${rankBadge(t.rank,s.teams.length)}${logo(t.logo,t.teamName,36)}
+      <div><div style="font-weight:800">${esc(t.manager)}</div><div style="color:var(--muted);font-size:13px">${esc(t.teamName)} · ${recStr(t)}</div></div></div>`).join("")}</div>
+  </div>`;
+}
+
 /* ============ HOME / HALL OF FAME ============ */
 function home(){
-  const champs = YEARS.map(y => ({y, ...L.seasons[y].champion}));
+  const champs = DONE_YEARS.map(y => ({y, ...L.seasons[y].champion}));
   const reign = champs[champs.length-1];
   const titleCount = {};
   champs.forEach(c => titleCount[c.userId]=(titleCount[c.userId]||0)+1);
@@ -105,6 +123,7 @@ function home(){
     </div>
   </div>
 
+  ${liveBanner()}
   <div class="section-t">The Trophy Case</div>
   <div class="trophy-grid">
     ${champs.slice().reverse().map((c,i)=>`
@@ -238,12 +257,12 @@ function manager(uid){
   <div class="section-t">Season by Season</div>
   <div class="timeline">
     ${seasons.map(y=>{ const t=fin_for(uid,y); const tm=rec.teams[y]||{};
-      const col = t?.rank===1?'var(--gold)':(t&&t.rank<=4?'var(--green)':(t&&t.rank===L.seasons[y].teams.length?'var(--red)':'var(--muted)'));
+      const col = isLive(y)?'var(--muted)':t?.rank===1?'var(--gold)':(t&&t.rank<=4?'var(--green)':(t&&t.rank===L.seasons[y].teams.length?'var(--red)':'var(--muted)'));
       return `<div class="tl-card" onclick="location.hash='#/season/${y}'" style="cursor:pointer">
         ${logo(tm.logo,tm.teamName,52)}
-        <div><div class="y">${y}${t&&t.rank===1?' 🏆':''}</div>
+        <div><div class="y">${y}${t&&t.rank===1&&!isLive(y)?' 🏆':''}</div>
           <div class="t">${esc(tm.teamName||'')}</div>
-          <div class="fin" style="color:${col}">${t?(t.wins==null?`#${t.rank}`:`#${t.rank} · ${recStr(t)}`):'—'}</div>
+          <div class="fin" style="color:${col}">${t?(isLive(y)?`${recStr(t)} · in progress`:t.wins==null?`#${t.rank}`:`#${t.rank} · ${recStr(t)}`):'—'}</div>
         </div></div>`;}).join("")}
   </div>
 
@@ -278,7 +297,7 @@ function h2h(){
   return `<h1 class="page">Head-to-Head</h1>
     ${whoOwnsWho()}
     <div class="section-t" style="margin-top:34px">Head-to-Head Grid</div>
-    <p class="sub" style="margin-top:-4px">All-time records, regular season + playoffs. The 12 current (2025) owners are listed first, then everyone else by total wins. Read across each row: that manager's record <b>vs</b> each opponent. Green = winning record. Click any cell for the full series.</p>
+    <p class="sub" style="margin-top:-4px">All-time records, regular season + playoffs. The 12 current (${CUR_YEAR}) owners are listed first, then everyone else by total wins. Read across each row: that manager's record <b>vs</b> each opponent. Green = winning record. Click any cell for the full series.</p>
     <div class="matrix-wrap"><table class="matrix"><thead><tr><th style="left:0;z-index:4">vs →</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -357,12 +376,12 @@ window.showSeries = (a,b)=>{
 function seasons(){
   return `<h1 class="page">Seasons</h1><p class="sub">Click to see standings, playoff brackets, week-by-week results and drafts for all ${YEARS.length} seasons.</p>
     <div class="season-grid">
-    ${YEARS.slice().reverse().map(y=>{const c=L.seasons[y].champion;return `
+    ${YEARS.slice().reverse().map(y=>{const c=L.seasons[y].champion||{...L.seasons[y].teams[0],live:true};return `
       <div class="season-card" onclick="location.hash='#/season/${y}'">
         <div class="sc-year">${y}</div>
         <div class="sc-champ">
           ${shine(logo(c.logo,c.teamName,44))}
-          <div class="sc-info"><div class="sc-lbl">🏆 Champion</div><div class="sc-name">${esc(c.manager)}</div><div class="sc-team">${esc(c.teamName)}</div></div>
+          <div class="sc-info"><div class="sc-lbl">${c.live?`🟢 In progress · leader after wk ${L.seasons[y].throughWeek}`:'🏆 Champion'}</div><div class="sc-name">${esc(c.manager)}</div><div class="sc-team">${esc(c.teamName)}</div></div>
         </div>
       </div>`;}).join("")}
     </div>`;
@@ -439,6 +458,7 @@ function season(y){
       </div>
       ${recapHtml}`;
   }
+  if(s.inProgress) return liveSeason(y, nav);
   if(brkYear !== String(y)){ brkView = "Championship"; brkYear = String(y); }
   if(standYear !== String(y)){ standView = "final"; standYear = String(y); }
   const pod = (t,place,cls,medal)=> t?`<div class="pod ${cls}">
@@ -516,19 +536,42 @@ function season(y){
   `;
 }
 
+/* a season still in progress: current standings + weekly results, no podium/bracket yet */
+function liveSeason(y, nav){
+  const s = L.seasons[y];
+  return `<div class="back" onclick="location.hash='#/seasons'">← All seasons</div>
+  <div class="season-banner">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="yr-big serif">${y}</div>
+      <div style="display:flex;gap:6px">${nav}</div>
+    </div>
+    <div style="flex:1;min-width:280px">
+      <div class="crown">🟢 Season in progress</div>
+      <p class="sub" style="margin:6px 0 12px">Played on Sleeper. Standings and results through Week ${s.throughWeek}; playoffs, podium and final finishes are added once the season ends.</p>
+      <div class="chips">
+        <span class="link" onclick="location.hash='#/draft/${y}'">Draft board ›</span>
+        <span class="link" onclick="location.hash='#/trades'">Trades ›</span>
+      </div>
+    </div>
+  </div>
+  <div class="section-t">Current Standings</div>
+  ${standings(y)}
+  ${weekly(y)}`;
+}
+
 /* Final vs Regular-Season standings toggle */
 let standView = "final", standYear = null;
 window.setStand = v => { standView = v; render({keepScroll:true}); };
 function standings(y){
   const s = L.seasons[y]; const n = s.teams.length;
   const cell = t => `<td><div class="team-cell" title="View end-of-season roster" onclick="showRoster('${y}','${t.teamId}')">${logo(t.logo,t.teamName,30)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)}</div></div></div></td>`;
-  if(standView==='regular'){
+  if(standView==='regular' || s.inProgress){
     const teams = s.teams.slice().sort((a,b)=>(a.regRank||99)-(b.regRank||99));
-    return `<p class="sub" style="margin-top:-4px">Where teams finished the regular season, before the playoffs.</p>
-      <div class="tbl-wrap"><table><thead><tr><th>Seed</th><th>Team</th><th class="num">W-L</th><th class="num">PF</th><th class="num">PA</th><th class="num">Final</th></tr></thead><tbody>
+    return `<p class="sub" style="margin-top:-4px">${s.inProgress?`Regular-season standings through Week ${s.throughWeek}. Click a team for its current roster.`:'Where teams finished the regular season, before the playoffs.'}</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Seed</th><th>Team</th><th class="num">W-L</th><th class="num">PF</th><th class="num">PA</th>${s.inProgress?'':'<th class="num">Final</th>'}</tr></thead><tbody>
       ${teams.map(t=>`<tr><td>${rankBadge(t.regRank||0,n)}</td>${cell(t)}
         <td class="num">${recStr(t)}</td><td class="num">${t.pf.toFixed(1)}</td><td class="num">${t.pa.toFixed(1)}</td>
-        <td class="num" style="color:var(--muted)">#${t.rank}</td></tr>`).join("")}
+        ${s.inProgress?'':`<td class="num" style="color:var(--muted)">#${t.rank}</td>`}</tr>`).join("")}
       </tbody></table></div>`;
   }
   return `<p class="sub" style="margin-top:-4px">Final placement after the playoffs.</p>
@@ -793,12 +836,12 @@ function finishHeat(){
     return `<td><div class="cell" style="background:${bg};color:${c}" title="${esc(uidName(uid))} ${y}: #${r}" onclick="location.hash='#/season/${y}'">${r}</div></td>`;};
   return `<div class="section-t">Finish by Season</div>
     <p class="sub" style="margin-top:-6px">Final placement each year. <span style="color:var(--gold)">Gold</span> = champion, green = a solid finish (2nd–8th), reds = the bottom. Click a cell to open that season.</p>
-    <div class="matrix-wrap"><table class="matrix"><thead><tr><th style="left:0;z-index:4">Manager</th>${YEARS.map(y=>`<th>${y}</th>`).join("")}</tr></thead>
-    <tbody>${ORDER.map(uid=>`<tr><th>${esc(uidName(uid))}</th>${YEARS.map(y=>cell(uid,y)).join("")}</tr>`).join("")}</tbody></table></div>`;
+    <div class="matrix-wrap"><table class="matrix"><thead><tr><th style="left:0;z-index:4">Manager</th>${DONE_YEARS.map(y=>`<th>${y}</th>`).join("")}</tr></thead>
+    <tbody>${ORDER.map(uid=>`<tr><th>${esc(uidName(uid))}</th>${DONE_YEARS.map(y=>cell(uid,y)).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 /* ============ CHARTS ============ */
-const REAL_YEARS = YEARS.filter(y=>!L.seasons[y].partial);
+const REAL_YEARS = YEARS.filter(y=>!L.seasons[y].partial && !isLive(y));
 function barChart(rows, grad, fmt){
   const max = Math.max(...rows.map(r=>r.v), 1);
   return `<div class="panel chart-card">${rows.map(r=>`<div class="bar-row">
@@ -876,8 +919,8 @@ function crowns(){
 /* Championship droughts (champions + those still chasing) */
 const DROUGHT_OVERRIDE = {"12483028": 12};   // Pachi has played since 2014
 function droughts(){
-  const LAST=Math.max(...YEARS);
-  const set = LB.filter(e=>e.titles>0 || e.yearsList.includes(2025));
+  const LAST=Math.max(...DONE_YEARS);
+  const set = LB.filter(e=>e.titles>0 || e.yearsList.includes(CUR_YEAR));
   const rows = set.map(e=>{
     const img = e.photo||e.logo;
     if(e.titles>0){ const last=Math.max(...e.titleYears); return {name:e.name, img, v:LAST-last, won:true, last}; }
@@ -957,7 +1000,7 @@ window.showRoster = (y, tid)=>{
       ${logo(t.logo,t.teamName,44)}
       <div style="flex:1;min-width:0">
         <div class="rl-team-name">${esc(t.teamName||'')}</div>
-        <div class="rl-mgr"><span class="link" onclick="closeModal();location.hash='#/manager/${t.userId}'">${esc(t.manager||'')}</span> · ${y} · final #${t.rank}</div>
+        <div class="rl-mgr"><span class="link" onclick="closeModal();location.hash='#/manager/${t.userId}'">${esc(t.manager||'')}</span> · ${y} · ${isLive(y)?'current':'final'} #${t.rank}</div>
       </div>
       <div class="rl-startpts"><span>${startTot.toFixed(1)}</span><small>starter pts</small></div>
     </div>
@@ -1021,7 +1064,7 @@ function render(opts){
     }
   }catch(err){ html=`<div class="panel" style="padding:20px"><b>Something went wrong rendering this page.</b><pre style="color:var(--red);white-space:pre-wrap">${esc(err.stack||err)}</pre></div>`; }
   renderNav(active);
-  app.innerHTML = html + `<div class="foot">${esc(L.leagueName)} · ${YEARS[0]}–${YEARS[YEARS.length-1]} · archived from NFL.com Fantasy before shutdown.<br>Manager identities merged per league owner. Built from locally-scraped data.</div>`;
+  app.innerHTML = html + `<div class="foot">${esc(L.leagueName)} · ${YEARS[0]}–${YEARS[YEARS.length-1]} · 2014–2025 archived from NFL.com Fantasy before shutdown; 2026 onward synced from Sleeper.<br>Manager identities merged per league owner. Built from locally-scraped data.</div>`;
   window.scrollTo(0, keepScroll ? sy : 0);
   animateCounters();
   animateBars();

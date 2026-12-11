@@ -52,7 +52,7 @@ const H2H_ORDER = LB.map(e=>e.userId).sort((a,b)=>{
 
 /* ============ NAV ============ */
 const TABS = [
-  ["#/","Hall of Fame"],["#/leaderboard","Leaderboard"],["#/managers","Managers"],
+  ["#/","Hall of Fame"],...(L.liveOdds?[["#/odds","Live Odds"]]:[]),["#/leaderboard","Leaderboard"],["#/managers","Managers"],
   ["#/h2h","Head-to-Head"],["#/seasons","Seasons"],["#/records","Records"],
   ["#/drafts","Drafts"],["#/trades","Trades"],["#/mistakes","Mistakes"],["#/charts","Charts"],
 ];
@@ -81,6 +81,49 @@ function liveBanner(){
       ${rankBadge(t.rank,s.teams.length)}${logo(t.logo,t.teamName,36)}
       <div><div style="font-weight:800">${esc(t.manager)}</div><div style="color:var(--muted);font-size:13px">${esc(t.teamName)} · ${recStr(t)}</div></div></div>`).join("")}</div>
   </div>`;
+}
+
+/* ============ LIVE ODDS ============ */
+const pct = p => p>=0.9995?'>99.9%':(p>0&&p<0.001?'<0.1%':(p*100).toFixed(1)+'%');
+const ml = (a,p) => p===0||a==null ? 'OFF' : (p<0.001 ? '+99900' : (a>0?'+':'')+a);
+const dec = p => p===0 ? '—' : (p<0.001 ? '1000+' : (1/p).toFixed(2));
+function odds(){
+  const O = L.liveOdds; if(!O) return `<p>No live season.</p>`;
+  const reg = O.weeksLeft.filter(w=>w<O.playoffWeekStart), po = O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
+  const maxC = Math.max(...O.teams.map(t=>t.pChamp), 0.01);
+  const upd = new Date(O.generated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const poAvg = t => po.reduce((a,w)=>a+t.proj[w],0)/po.length;
+  const cellP = (p,strong) => `<td class="num" style="${p===0?'color:var(--muted2)':strong?'font-weight:800':''}">${p===0?'—':pct(p)}</td>`;
+  const rows = O.teams.map((t,i)=>`<tr${t.pChamp===0?' style="opacity:.55"':''}>
+      <td>${rankBadge(i+1,0)}</td>
+      <td><div class="team-cell" onclick="location.hash='#/manager/${t.userId}'">${logo(t.logo,t.teamName,30)}<div><div class="tn">${esc(t.teamName)}</div><div class="mn">${esc(t.manager)}</div></div></div></td>
+      <td class="num">${recStr(t)}</td>
+      <td class="num" style="color:var(--muted)">#${t.seedNow}</td>
+      <td class="num">${poAvg(t).toFixed(1)}</td>
+      ${cellP(t.pPlayoffs)}${cellP(t.pSemis)}${cellP(t.pFinal)}
+      <td class="num"><div class="odds-bar"><div class="bf grow" data-w="${Math.max(t.pChamp?2:0,100*t.pChamp/maxC)}%" style="width:0"></div><span>${t.pChamp===0?'—':pct(t.pChamp)}</span></div></td>
+      <td class="num mono" style="font-weight:800;color:${t.pChamp===0?'var(--muted2)':'var(--gold)'}">${ml(t.american,t.pChamp)}</td>
+      <td class="num mono">${dec(t.pChamp)}</td>
+    </tr>`).join("");
+  const games = O.games.map(g=>{
+    const side=(t,p,m,pr)=>`<div class="wg-side ${p>=0.5?'win':''}">${logo(t.logo,t.teamName,26)}
+      <span class="wg-n">${esc(t.manager)} <span class="wg-t">proj ${pr.toFixed(1)}</span></span>
+      <span class="wg-p mono">${(m>0?'+':'')+m}<small style="display:block;font-size:11px;color:var(--muted)">${pct(p)}</small></span></div>`;
+    return `<div class="wk-game">${side(g.t1,g.p1,g.ml1,g.proj1)}${side(g.t2,g.p2,g.ml2,g.proj2)}</div>`;}).join("");
+  return `<h1 class="page">Live Odds · ${O.year} Championship</h1>
+    <p class="sub">Who wins the ${O.year} title, from ${O.sims.toLocaleString()} simulations of the rest of the season${reg.length?` (Week ${reg.join(', ')}, then `:' ('}the ${O.playoffTeams}-team playoffs in Weeks ${po[0]}–${po[po.length-1]}). Standings through Week ${O.throughWeek}; updated ${esc(upd)}.</p>
+    <div class="tbl-wrap"><table class="odds-tbl"><thead><tr>
+      <th>#</th><th>Team</th><th class="num">W-L</th><th class="num">Seed now</th><th class="num">Proj / playoff wk</th>
+      <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Title</th>
+      <th class="num">Odds (US)</th><th class="num">Decimal</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${games?`<div class="section-t">Week ${reg[0]} Moneylines</div><p class="sub" style="margin-top:-6px">Win probability and fair moneyline for the last regular-season week.</p><div class="week-games">${games}</div>`:''}
+    <div class="section-t">How the odds are made</div>
+    <div class="panel" style="padding:18px 22px;line-height:1.6">
+      <p style="margin:0 0 10px"><b>Player value.</b> For every remaining week, each rostered player's expected score blends his ${O.year} points per game (full PPR) with Sleeper's projection for that specific week — 50/50, or 25/75 toward the projection for players with fewer than four games. Byes and players listed Out/IR count as zero; Doubtful players at 30%.</p>
+      <p style="margin:0 0 10px"><b>Team strength.</b> Each team is assumed to start its best legal lineup (QB, 2 RB, 2 WR, TE, FLEX, K, DEF) from its current roster. That gives an expected score for each week; actual weekly scores swing around it with a standard deviation of <b>${O.weeklySD} points</b>, measured from how much teams' real scores varied around their own averages this season.</p>
+      <p style="margin:0 0 10px"><b>Simulation.</b> ${O.sims.toLocaleString()} Monte Carlo runs play out the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket (1v8, 4v5, 3v6, 2v7, no reseeding). "Title" is the share of runs each team won.</p>
+      <p style="margin:0"><b>Betting odds.</b> American and decimal odds are the <i>fair</i> conversion of each probability, with no bookmaker margin: a +400 line pays $400 on $100 and means a 20% chance. Sportsbooks would shade these lines shorter. Teams marked OFF are eliminated.</p>
+    </div>`;
 }
 
 /* ============ HOME / HALL OF FAME ============ */
@@ -126,6 +169,16 @@ function home(){
   ${liveBanner()}
   <div class="section-t">The Trophy Case</div>
   <div class="trophy-grid">
+    ${LIVE_YEAR?`<div class="trophy pending ${window.__trophyPlayed?'':'pop-stagger'}" onclick="location.hash='#/season/${LIVE_YEAR}'">
+        <span class="champ-ribbon">Champion</span>
+        <span class="gloss"></span>
+        <div class="ty">${LIVE_YEAR}</div>
+        <div class="tro">🏆</div>
+        <div class="qmark">?</div>
+        <div class="tn">To be decided</div>
+        <div class="tt">Season in progress</div>
+        <div class="rec">${L.liveOdds?`<span class="link" onclick="event.stopPropagation();location.hash='#/odds'">Live odds ›</span>`:`Through week ${L.seasons[LIVE_YEAR].throughWeek}`}</div>
+      </div>`:''}
     ${champs.slice().reverse().map((c,i)=>`
       <div class="trophy ${window.__trophyPlayed?'':'pop-stagger'}" ${window.__trophyPlayed?'':`style="animation-delay:${(i*0.14).toFixed(2)}s"`} onclick="location.hash='#/season/${c.y}'">
         <span class="champ-ribbon">Champion</span>
@@ -376,12 +429,12 @@ window.showSeries = (a,b)=>{
 function seasons(){
   return `<h1 class="page">Seasons</h1><p class="sub">Click to see standings, playoff brackets, week-by-week results and drafts for all ${YEARS.length} seasons.</p>
     <div class="season-grid">
-    ${YEARS.slice().reverse().map(y=>{const c=L.seasons[y].champion||{...L.seasons[y].teams[0],live:true};return `
+    ${YEARS.slice().reverse().map(y=>{const c=L.seasons[y].champion||{live:true};return `
       <div class="season-card" onclick="location.hash='#/season/${y}'">
         <div class="sc-year">${y}</div>
         <div class="sc-champ">
-          ${shine(logo(c.logo,c.teamName,44))}
-          <div class="sc-info"><div class="sc-lbl">${c.live?`🟢 In progress · leader after wk ${L.seasons[y].throughWeek}`:'🏆 Champion'}</div><div class="sc-name">${esc(c.manager)}</div><div class="sc-team">${esc(c.teamName)}</div></div>
+          ${c.live?`<div class="avatar qmark-sm" style="width:44px;height:44px">?</div>`:shine(logo(c.logo,c.teamName,44))}
+          <div class="sc-info"><div class="sc-lbl">🏆 Champion</div><div class="sc-name">${c.live?'?':esc(c.manager)}</div><div class="sc-team">${c.live?'Season in progress':esc(c.teamName)}</div></div>
         </div>
       </div>`;}).join("")}
     </div>`;
@@ -1048,6 +1101,7 @@ function render(opts){
   try{
     switch(parts[0]){
       case "": html=home(); active="#/"; break;
+      case "odds": html=odds(); break;
       case "leaderboard": html=leaderboard(); break;
       case "managers": html=managers(); break;
       case "manager": html=manager(parts[1]); active="#/managers"; break;

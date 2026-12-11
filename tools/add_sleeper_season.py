@@ -319,11 +319,159 @@ def main():
     merge("highestScoring", game_rows, lambda r: -r["total"])
     merge("topPlayerGames", [{**g, "team": tl(g["team"])} for g in games_played], lambda r: -r["pts"])
 
+    # ---- live championship odds -----------------------------------------
+    L["liveOdds"] = None if season_done else live_odds(
+        league, league_id, Y, rosters, team, players, weeks, last_week, slots, order, rec)
+
     L["years"] = sorted(set(L["years"]) | {Y})
     save_data(L)
     leader = teams[0]
     print(f"Added {Y} through week {last_week}: {len(trades)} trades, {len(picks)} draft picks. "
           f"Leader: {leader['manager']} ({leader['wins']}-{leader['losses']}).")
+
+
+SIMS = 50000
+OUT = {"Out", "IR", "Sus", "PUP", "NA"}
+LINEUP = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"]
+FLEX_OK = {"RB", "WR", "TE"}
+
+
+def american(p):
+    """Fair (no-vig) American moneyline for probability p."""
+    if p <= 0:
+        return None
+    if p >= 1:
+        return -100000
+    return -round(100 * p / (1 - p)) if p >= 0.5 else round(100 * (1 - p) / p)
+
+
+def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, slots, order, rec):
+    """Monte Carlo of the rest of the season: remaining regular-season weeks, seeding, playoff bracket.
+
+    Each player's expected score in a given week blends his 2026 points per game with
+    Sleeper's projection for that week (0 on a bye or when Out/IR). Each team plays its
+    best legal lineup; its weekly score is drawn from a normal distribution around that
+    lineup's expected total, with the spread measured from this season's actual scores.
+    """
+    import numpy as np
+    rng = np.random.default_rng(2026)
+    stats = get(f"/stats/nfl/regular/{Y}?season_type=regular")
+    with urllib.request.urlopen(f"https://api.sleeper.app/schedule/nfl/regular/{Y}", timeout=60) as r:
+        sched = json.load(r)
+    s = league["settings"]
+    po_start, n_po = s["playoff_week_start"], s.get("playoff_teams", 6)
+    rounds = 3 if n_po > 4 else 2
+    weeks_left = list(range(last_week + 1, po_start)) + list(range(po_start, po_start + rounds))
+    playing = {w: {g["home"] for g in sched if g["week"] == w} | {g["away"] for g in sched if g["week"] == w}
+               for w in weeks_left}
+    proj = {w: get(f"/projections/nfl/regular/{Y}/{w}") for w in weeks_left}
+
+    def ppg(pid):
+        st = stats.get(pid) or {}
+        gp = st.get("gp") or 0
+        return (st.get("pts_ppr") or 0) / gp if gp else 0.0, gp
+
+    def expect(pid, w):
+        p = players.get(pid, {})
+        nfl = p.get("team") or (pid if p.get("position") == "DEF" else None)
+        if not nfl or nfl not in playing[w] or p.get("injury_status") in OUT:
+            return 0.0
+        avg, gp = ppg(pid)
+        pr = (proj[w].get(pid) or {}).get("pts_ppr") or 0
+        if pr > 0:
+            wt = 0.5 if gp >= 4 else 0.75          # lean on the projection for small samples
+            val = (1 - wt) * avg + wt * pr
+        else:
+            val = 0.6 * avg                         # active but unprojected: discounted
+        return val * (0.3 if p.get("injury_status") == "Doubtful" else 1.0)
+
+    def best_lineup(pids, w):
+        pool = sorted(((expect(p, w), players.get(p, {}).get("position"), p) for p in pids), reverse=True)
+        used, total, chosen = set(), 0.0, []
+        for slot in LINEUP:
+            for v, pos, p in pool:
+                if p in used or not (pos == slot or (slot == "FLEX" and pos in FLEX_OK)):
+                    continue
+                used.add(p); total += v; chosen.append((slot, p, v)); break
+        return total, chosen
+
+    rids = sorted(rosters)
+    idx = {r: i for i, r in enumerate(rids)}
+    means = {w: np.array([best_lineup(rosters[r].get("players") or [], w)[0] for r in rids]) for w in weeks_left}
+
+    # weekly spread: how far teams' actual scores wander from their own season average
+    scores = defaultdict(list)
+    for gs in weeks.values():
+        for g in gs:
+            for t, p in ((g["t1"], g["p1"]), (g["t2"], g["p2"])):
+                scores[t["userId"]].append(p)
+    resid = [x - np.mean(v) for v in scores.values() for x in v]
+    sd = float(np.std(resid, ddof=1)) if len(resid) > 10 else 25.0
+
+    T = len(rids)
+    wins = np.tile(np.array([rec[r]["wins"] + rec[r]["draws"] / 2 for r in rids], float), (SIMS, 1))
+    pf = np.tile(np.array([rec[r]["pf"] for r in rids], float), (SIMS, 1))
+    reg_win = {}
+    for w in [w for w in weeks_left if w < po_start]:
+        sc = means[w] + sd * rng.standard_normal((SIMS, T))
+        pf += sc
+        pairs = defaultdict(list)
+        for m in get(f"/league/{league_id}/matchups/{w}"):
+            if m.get("matchup_id"):
+                pairs[m["matchup_id"]].append(m["roster_id"])
+        for mid, (a, b) in ((k, sorted(v)) for k, v in pairs.items() if len(v) == 2):
+            ia, ib = idx[a], idx[b]
+            aw = sc[:, ia] > sc[:, ib]
+            wins[:, ia] += aw; wins[:, ib] += ~aw
+            reg_win[(w, a, b)] = float(aw.mean())
+
+    seeds = np.argsort(-(wins * 1e6 + pf), axis=1)[:, :n_po]     # record, then points for
+    made = np.zeros(T); semis = np.zeros(T); final = np.zeros(T); champ = np.zeros(T)
+    seed_sum = np.zeros(T)
+    rank_all = np.argsort(-(wins * 1e6 + pf), axis=1)
+    for k in range(T):
+        np.add.at(seed_sum, rank_all[:, k], k + 1)
+    np.add.at(made, seeds.ravel(), 1)
+    po_weeks = [w for w in weeks_left if w >= po_start]
+    rows = np.arange(SIMS)
+    if n_po == 8:
+        bracket = [(0, 7), (3, 4), (2, 5), (1, 6)]        # 1v8, 4v5, 3v6, 2v7; winners meet in that order
+    else:
+        bracket = [(0, 3), (1, 2)]
+    alive = []
+    sc = means[po_weeks[0]] + sd * rng.standard_normal((SIMS, T))
+    for a, b in bracket:
+        ta, tb = seeds[:, a], seeds[:, b]
+        alive.append(np.where(sc[rows, ta] >= sc[rows, tb], ta, tb))
+    for wk in po_weeks[1:]:
+        for t in alive:
+            np.add.at(semis if len(alive) == 4 else final, t, 1)
+        sc = means[wk] + sd * rng.standard_normal((SIMS, T))
+        alive = [np.where(sc[rows, alive[i]] >= sc[rows, alive[i + 1]], alive[i], alive[i + 1])
+                 for i in range(0, len(alive), 2)]
+    np.add.at(champ, alive[0], 1)
+
+    out = []
+    for r in rids:
+        i = idx[r]
+        pc = champ[i] / SIMS
+        out.append({**team[r], "teamId": str(r), "wins": rec[r]["wins"], "losses": rec[r]["losses"],
+                    "draws": rec[r]["draws"], "pf": r2(rec[r]["pf"]), "seedNow": order.index(r) + 1,
+                    "avgSeed": round(seed_sum[i] / SIMS, 2),
+                    "proj": {str(w): round(float(means[w][i]), 1) for w in weeks_left},
+                    "pPlayoffs": round(made[i] / SIMS, 4), "pSemis": round(semis[i] / SIMS, 4),
+                    "pFinal": round(final[i] / SIMS, 4), "pChamp": round(pc, 4),
+                    "american": american(pc), "decimal": round(1 / pc, 2) if pc > 0 else None})
+    out.sort(key=lambda t: (-t["pChamp"], -t["pPlayoffs"], t["seedNow"]))
+    games = [{"week": w, "t1": {**team[a], "teamId": str(a)}, "t2": {**team[b], "teamId": str(b)},
+              "p1": round(p, 4), "p2": round(1 - p, 4), "ml1": american(p), "ml2": american(1 - p),
+              "proj1": round(float(means[w][idx[a]]), 1), "proj2": round(float(means[w][idx[b]]), 1)}
+             for (w, a, b), p in sorted(reg_win.items())]
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(f"Live odds: {SIMS:,} sims, weekly SD {sd:.1f}. Favorite: {out[0]['manager']} {out[0]['pChamp']:.1%}")
+    return {"year": Y, "generated": now, "sims": SIMS, "throughWeek": last_week, "weeklySD": round(sd, 1),
+            "weeksLeft": weeks_left, "playoffWeekStart": po_start, "playoffTeams": n_po,
+            "teams": out, "games": games}
 
 
 if __name__ == "__main__":

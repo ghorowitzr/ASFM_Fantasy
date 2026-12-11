@@ -40,7 +40,7 @@ python3 tools/build_site.py
 
 ## Sleeper seasons (2026 onward)
 
-From 2026 the league plays on Sleeper. `tools/add_sleeper_season.py` pulls the season from Sleeper's public API and merges it into `data.js`: standings, week-by-week results and lineups, rosters, the draft board, trades, head-to-head records, all-time W-L/points and the record book. While the season is running the site shows it as **in progress** (no podium, bracket or final finish yet).
+From 2026 the league plays on Sleeper. `tools/add_sleeper_season.py` pulls the season from Sleeper's public API and merges it into `data.js`: standings, week-by-week results and lineups, rosters, the draft board, trades, head-to-head records, all-time W-L/points and the record book. While the season is running the site shows it as **in progress** (a ? for the champion, no podium, bracket or final finish yet), and the **Live Odds** tab shows title odds from a 50,000-run simulation of the remaining weeks, using each player's points per game and Sleeper's weekly projections.
 
 Run it again any time to refresh — it replaces whatever it added last time:
 

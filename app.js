@@ -181,6 +181,38 @@ function brkSeeds(){
   const O=L.liveOdds; const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
   return by;
 }
+/* the ASFM trophy (drawn after the real one: angled silver blade on a nameplate base), engraved with past champions */
+function trophySVG(){
+  const champs = DONE_YEARS.slice(-9).reverse().map(y=>`${y} ${(L.seasons[y].champion||{}).manager||''}`.toUpperCase());
+  const lines = champs.map((c,i)=>`<text x="0" y="${30+i*17}" text-anchor="middle">${esc(c)}</text>`).join('');
+  return `<svg class="wc-trophy" viewBox="0 0 260 320" aria-label="ASFM championship trophy">
+    <defs>
+      <linearGradient id="tBlade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#d9dee5"/><stop offset=".6" stop-color="#9aa3ae"/><stop offset=".8" stop-color="#e9edf2"/><stop offset="1" stop-color="#b9c1cb"/></linearGradient>
+      <linearGradient id="tTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a3f48"/><stop offset="1" stop-color="#22262d"/></linearGradient>
+      <linearGradient id="tFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e35"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+      <linearGradient id="tSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1e24"/><stop offset="1" stop-color="#060708"/></linearGradient>
+      <linearGradient id="tBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f6bff"/><stop offset="1" stop-color="#173a9a"/></linearGradient>
+      <linearGradient id="tPlate" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7dd7a"/><stop offset=".5" stop-color="#c99b2e"/><stop offset="1" stop-color="#f3d36a"/></linearGradient>
+      <radialGradient id="tShine" cx=".3" cy=".2" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g transform="translate(150 118) rotate(24)">
+      <rect x="-46" y="-112" width="92" height="210" rx="5" fill="url(#tBlade)" stroke="#f4f6f9" stroke-width="1.5"/>
+      <rect x="-46" y="-112" width="92" height="210" rx="5" fill="url(#tShine)" opacity=".55"/>
+      <rect x="-46" y="-112" width="92" height="22" rx="5" fill="url(#tBand)"/>
+      <text x="0" y="-97" text-anchor="middle" class="wc-tband">ASFM</text>
+      <g transform="translate(0 -88)" class="wc-teng">${lines}</g>
+    </g>
+    <polygon points="40,214 150,190 222,214 112,240" fill="url(#tTop)" stroke="#4a505a" stroke-width="1"/>
+    <polygon points="40,214 112,240 112,306 40,278" fill="url(#tFront)"/>
+    <polygon points="112,240 222,214 222,280 112,306" fill="url(#tSide)"/>
+    <polygon points="40,214 112,240 112,256 40,230" fill="url(#tBand)"/>
+    <polygon points="112,240 222,214 222,230 112,256" fill="#1f4fd1"/>
+    <text class="wc-tlbl" transform="matrix(1 -0.218 0 1 120 251)">ASFM CHAMPION</text>
+    ${[0,1,2].map(r=>[0,1].map(c=>`<polygon points="${120+c*50},${264-c*11+r*14} ${165+c*50},${254-c*11+r*14} ${165+c*50},${264-c*11+r*14} ${120+c*50},${274-c*11+r*14}" fill="url(#tPlate)" opacity=".92"/>`).join('')).join('')}
+    ${[0,1,2].map(r=>`<polygon points="47,${242+r*14} 105,${263+r*14} 105,${273+r*14} 47,${252+r*14}" fill="url(#tPlate)" opacity=".85"/>`).join('')}
+    <polygon points="150,190 222,214 222,216 150,192" fill="#ffffff" opacity=".25"/>
+  </svg>`;
+}
 function pickBracket(){
   const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
   if(O.playoffTeams!==8 || Object.keys(S).length<8) return '<p class="sub">Bracket unavailable for this format.</p>';
@@ -191,29 +223,47 @@ function pickBracket(){
   const sfW = sf.map((g,i)=>BRK['s'+i] && g.some(t=>t&&t.teamId===BRK['s'+i]) ? T(BRK['s'+i]) : null);
   const fin = [sfW[0],sfW[1]];
   const champ = BRK.f && fin.some(t=>t&&t.teamId===BRK.f) ? T(BRK.f) : null;
-  const slot = (t,opp,key,picked,wk) => {
-    if(!t) return `<div class="bk-slot empty"><span class="bk-tbd">Winner TBD</span></div>`;
+  const slot = (t,opp,key,picked,wk,side) => {
+    if(!t) return `<div class="wc-slot empty ${side}"><span class="wc-tbd">TBD</span></div>`;
     const p = opp ? winP(t,opp,wk) : null, won = picked && picked.teamId===t.teamId, lost = picked && !won;
-    return `<div class="bk-slot ${won?'won':''} ${lost?'lost':''} ${opp?'clickable':''}" ${opp?`onclick="pickBrk('${key}','${t.teamId}')"`:''}>
-      <span class="bk-seed">${t.seedNow}</span>${logo(t.logo,t.teamName,24)}
-      <span class="bk-name"><b>${esc(t.manager)}</b><small>${esc(t.teamName)}</small></span>
-      <span class="bk-p">${p==null?'':Math.round(p*100)+'%'}</span></div>`;
+    return `<div class="wc-slot ${side} ${won?'won':''} ${lost?'lost':''} ${opp?'clickable':''}" ${opp?`onclick="pickBrk('${key}','${t.teamId}')"`:''} title="${esc(t.teamName)}${p==null?'':` · ${Math.round(p*100)}% to win`}">
+      <span class="wc-seed">${t.seedNow}</span>
+      <span class="wc-nm"><b>${esc(t.manager)}</b><small>${p==null?esc(t.teamName):Math.round(p*100)+'%'}</small></span>
+      <span class="wc-logo">${logo(t.logo,t.teamName,38)}</span></div>`;
   };
-  const game = (pair,key,picked,wk) => `<div class="bk-game">${slot(pair[0],pair[1],key,picked,wk)}${slot(pair[1],pair[0],key,picked,wk)}</div>`;
-  const done = !!champ;
-  return `<div class="bk-wrap">
-    <div class="bk-col"><div class="bk-lbl">Quarterfinals · Wk ${po[0]}</div><div class="bk-games">${qf.map((g,i)=>game(g,'q'+i,qfW[i],po[0])).join('')}</div></div>
-    <div class="bk-col mid"><div class="bk-lbl">Semifinals · Wk ${po[1]}</div><div class="bk-games">${sf.map((g,i)=>game(g,'s'+i,sfW[i],po[1])).join('')}</div></div>
-    <div class="bk-col mid2"><div class="bk-lbl">Championship · Wk ${po[2]}</div><div class="bk-games">${game(fin,'f',champ,po[2])}</div></div>
-    <div class="bk-col"><div class="bk-lbl">Champion</div><div class="bk-games">
-      <div class="bk-champ ${done?'done':''}">
-        ${done?`<div class="bk-crown">🏆</div>${logo(champ.logo,champ.teamName,96)}
-          <div class="bk-cn">${esc(champ.manager)}</div><div class="bk-ct">${esc(champ.teamName)}</div>
-          <div class="bk-cl">Your ${O.year} champion · model gives ${champ.pChamp<0.001?'<0.1%':(champ.pChamp*100).toFixed(1)+'%'} (${ml(champ.american,champ.pChamp)})</div>`
-        :`<div class="bk-q">?</div><div class="bk-ct">Pick every game to crown your champion</div>`}
+  const game = (pair,key,picked,wk,side) => `<div class="wc-game">${slot(pair[0],pair[1],key,picked,wk,side)}${slot(pair[1],pair[0],key,picked,wk,side)}</div>`;
+  const finSlot = (t,opp,side) => {
+    if(!t) return `<div class="wc-fin empty"><div class="wc-q">?</div><small>${side==='l'?'Left':'Right'} semifinal winner</small></div>`;
+    const p = opp ? winP(t,opp,po[2]) : null, won = champ && champ.teamId===t.teamId, lost = champ && !won;
+    return `<div class="wc-fin ${won?'won':''} ${lost?'lost':''} ${opp?'clickable':''}" ${opp?`onclick="pickBrk('f','${t.teamId}')"`:''}>
+      ${logo(t.logo,t.teamName,54)}<b>${esc(t.manager)}</b><small>${p==null?esc(t.teamName):Math.round(p*100)+'% to win'}</small></div>`;
+  };
+  const lbl = (big,wk,cls='') => `<div class="wc-rl ${cls}"><span>${big}</span><small>Week ${wk}</small></div>`;
+  return `<div class="wc">
+    <div class="wc-head">
+      ${lbl('Quarterfinals',po[0])}<i></i>${lbl('Semifinals',po[1])}<i></i>${lbl('The Final',po[2],'gold')}<i></i>${lbl('Semifinals',po[1])}<i></i>${lbl('Quarterfinals',po[0])}
+    </div>
+    <div class="wc-grid">
+      <div class="wc-round qf" data-label="Quarterfinals · Week ${po[0]}">${game(qf[0],'q0',qfW[0],po[0],'l')}${game(qf[1],'q1',qfW[1],po[0],'l')}</div>
+      <div class="wc-conn l"><div class="wc-br"></div></div>
+      <div class="wc-round sf" data-label="Semifinals · Week ${po[1]}">${game(sf[0],'s0',sfW[0],po[1],'l')}</div>
+      <div class="wc-link"></div>
+      <div class="wc-center" data-label="The Final · Week ${po[2]}">
+        <div class="wc-cup">${trophySVG()}</div>
+        <div class="wc-final">${finSlot(fin[0],fin[1],'l')}<div class="wc-vs">VS</div>${finSlot(fin[1],fin[0],'r')}</div>
+        <div class="wc-champ ${champ?'done':''}">
+          <div class="wc-cbody">${champ?`${logo(champ.logo,champ.teamName,84)}<div class="wc-cn">${esc(champ.manager)}</div><div class="wc-ct">${esc(champ.teamName)}</div>
+            <div class="wc-cl">Model: ${champ.pChamp<0.001?'<0.1%':(champ.pChamp*100).toFixed(1)+'%'} · ${ml(champ.american,champ.pChamp)}</div>`
+            :`<div class="wc-q big">?</div><div class="wc-ct">Pick every game to crown your champion</div>`}</div>
+          <div class="wc-cbar">${O.year} Champion</div>
+        </div>
       </div>
-      <div class="bk-btns"><button class="btn active" onclick="autoBrk()">Auto-pick favorites</button><button class="btn" onclick="resetBrk()">Reset</button></div>
-    </div></div>
+      <div class="wc-link"></div>
+      <div class="wc-round sf" data-label="Semifinals · Week ${po[1]}">${game(sf[1],'s1',sfW[1],po[1],'r')}</div>
+      <div class="wc-conn r"><div class="wc-br"></div></div>
+      <div class="wc-round qf" data-label="Quarterfinals · Week ${po[0]}">${game(qf[2],'q2',qfW[2],po[0],'r')}${game(qf[3],'q3',qfW[3],po[0],'r')}</div>
+    </div>
+    <div class="wc-btns"><button class="btn active" onclick="autoBrk()">Auto-pick favorites</button><button class="btn" onclick="resetBrk()">Reset</button></div>
   </div>`;
 }
 const redrawBrk = ()=>{ const el=document.getElementById('nqBrk'); if(el) el.innerHTML=pickBracket(); saveBrk(); };
@@ -272,7 +322,7 @@ function home(){
     <div class="hof-photo">
       <div class="champ-photo-wrap">
         <div class="champ-tag">The ASFM League · Est. 2014</div>
-        <div class="champ-photo"><picture><source srcset="champions.webp" type="image/webp"><img src="champions.jpg" alt="The ASFM League" width="1156" height="1190" fetchpriority="high" decoding="async"></picture></div>
+        <div class="champ-photo"><img src="champions.png" alt="The ASFM League"></div>
       </div>
     </div>
     <div class="hof-right">

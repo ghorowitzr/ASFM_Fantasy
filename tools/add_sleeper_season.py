@@ -331,7 +331,8 @@ def main():
 
 
 SIMS = 50000
-OUT = {"Out", "IR", "Sus", "PUP", "NA"}
+OUT = {"IR", "Sus", "PUP", "NA"}        # out for the rest of the season
+SHORT = {"Out": 0.0, "Doubtful": 0.3}    # game-status tags: only applied to the next week
 LINEUP = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"]
 FLEX_OK = {"RB", "WR", "TE"}
 
@@ -413,7 +414,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             val = (1 - wt) * avg + wt * pr
         else:
             val = 0.6 * avg                         # active but unprojected: discounted
-        return val * (0.3 if p.get("injury_status") == "Doubtful" else 1.0)
+        return val * (SHORT.get(p.get("injury_status"), 1.0) if w == last_week + 1 else 1.0)
 
     def best_lineup(pids, w, want_ids=False):
         pool = sorted(((expect(p, w), players.get(p, {}).get("position"), p) for p in pids), reverse=True)

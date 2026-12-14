@@ -479,8 +479,8 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             np.add.at(seed_sum, rank_all[:, k], k + 1)
         np.add.at(made, seeds.ravel(), 1)
         rows = np.arange(N)
-        # Sleeper's 8-team bracket: (1v8 winner) meets (3v6 winner); (4v5 winner) meets (2v7 winner)
-        bracket = [(0, 7), (2, 5), (3, 4), (1, 6)] if n_po == 8 else [(0, 3), (1, 2)]
+        # ASFM bracket: (1v8 winner) meets (4v5 winner); (3v6 winner) meets (2v7 winner)
+        bracket = [(0, 7), (3, 4), (2, 5), (1, 6)] if n_po == 8 else [(0, 3), (1, 2)]
         sc = M[po_weeks[0]] + sd * rng.standard_normal((N, T))
         alive = [np.where(sc[rows, seeds[:, a]] >= sc[rows, seeds[:, b]], seeds[:, a], seeds[:, b]) for a, b in bracket]
         for wk in po_weeks[1:]:

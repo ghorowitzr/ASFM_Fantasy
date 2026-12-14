@@ -115,7 +115,9 @@ def finish_lb(e):
 
 
 def main():
-    league_id = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_LEAGUE
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    through = next((int(a.split("=", 1)[1]) for a in sys.argv[1:] if a.startswith("--through=")), None)
+    league_id = args[0] if args else DEFAULT_LEAGUE
     league = get(f"/league/{league_id}")
     Y = int(league["season"])
     users = {u["user_id"]: u for u in get(f"/league/{league_id}/users")}
@@ -158,6 +160,8 @@ def main():
     cur_week = state["week"] if str(state["season"]) == str(Y) else 99
     reg_end = league["settings"]["playoff_week_start"] - 1
     last_week = reg_end if season_done else min(reg_end, cur_week - 1)
+    if through:                         # count a week as done before Sleeper rolls over (e.g. after Sunday night)
+        last_week = min(reg_end, through)
     slots = [p for p in league["roster_positions"] if p not in ("BN", "IR")]
 
     def pname(pid):
@@ -414,7 +418,9 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             val = (1 - wt) * avg + wt * pr
         else:
             val = 0.6 * avg                         # active but unprojected: discounted
-        return val * (SHORT.get(p.get("injury_status"), 1.0) if w == last_week + 1 else 1.0)
+        # a stale Out/Doubtful tag (left over from last week) is ignored when Sleeper projects him to play
+        stale = pr > 0 and p.get("injury_status") == "Out"
+        return val * (SHORT.get(p.get("injury_status"), 1.0) if w == last_week + 1 and not stale else 1.0)
 
     def best_lineup(pids, w, want_ids=False):
         pool = sorted(((expect(p, w), players.get(p, {}).get("position"), p) for p in pids), reverse=True)
@@ -473,7 +479,8 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             np.add.at(seed_sum, rank_all[:, k], k + 1)
         np.add.at(made, seeds.ravel(), 1)
         rows = np.arange(N)
-        bracket = [(0, 7), (3, 4), (2, 5), (1, 6)] if n_po == 8 else [(0, 3), (1, 2)]
+        # Sleeper's 8-team bracket: (1v8 winner) meets (3v6 winner); (4v5 winner) meets (2v7 winner)
+        bracket = [(0, 7), (2, 5), (3, 4), (1, 6)] if n_po == 8 else [(0, 3), (1, 2)]
         sc = M[po_weeks[0]] + sd * rng.standard_normal((N, T))
         alive = [np.where(sc[rows, seeds[:, a]] >= sc[rows, seeds[:, b]], seeds[:, a], seeds[:, b]) for a, b in bracket]
         for wk in po_weeks[1:]:

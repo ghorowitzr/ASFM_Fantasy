@@ -163,7 +163,7 @@ function odds(){
     <div class="nq-method">
       <p><b>&gt; PLAYER VALUE.</b> For each remaining week, every rostered player's expected score is 75% his ${O.year} points per game (full PPR) and 25% Sleeper's projection for that week; for players with fewer than four games it flips to 25/75 toward the projection. Points per game leave out games where he played 30% or fewer of his team's offensive snaps, which usually means he got hurt early. Byes and IR players count as zero; a player listed Out (or Doubtful, at 30%) misses only the next week.</p>
       <p><b>&gt; TEAM STRENGTH.</b> Each team starts its best legal lineup (QB, 2 RB, 2 WR, TE, FLEX, K, DEF) from its current roster. Weekly scores swing around that expected total with a standard deviation of ${O.weeklySD} points, which is how much teams' real scores varied around their own averages this season.</p>
-      <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play the bracket: 1v8, 4v5, 3v6, 2v7, no reseeding. % ODDS is the share of runs each team won.</p>
+      <p><b>&gt; SIMULATION.</b> ${O.sims.toLocaleString()} Monte Carlo runs play the remaining regular-season games, seed the top ${O.playoffTeams} by record then points for, and play Sleeper's bracket: the 1v8 winner meets the 3v6 winner, and the 4v5 winner meets the 2v7 winner, no reseeding. % ODDS is the share of runs each team won.</p>
       <p><b>&gt; KEY PLAYER.</b> The player whose presence adds the most to his team's title odds. Each of a team's top starters is swapped for the best free agent at his position and the season is re-simulated (20,000 runs, same random draws); the gain shown is the drop in title odds that swap causes.</p>
       <p><b>&gt; PLAYOFF MATCHUPS.</b> For Weeks 15–17, how many fantasy points the NFL defenses facing each team's projected starters have allowed to that position this season, weighted by each starter's expected points. +8% = the slate is 8% softer than average (green); −8% = tougher (red).</p>
       <p><b>&gt; ODDS.</b> American and decimal odds are the fair, no-vig conversion of each probability: +400 pays $400 on $100 and means a 20% chance. A sportsbook would shade these shorter. OFF / HALTED = eliminated.</p>
@@ -171,7 +171,7 @@ function odds(){
   </div>`;
 }
 /* ---- interactive prediction bracket ---- */
-const BRK_KEY = 'asfm-bracket-'+((L.liveOdds||{}).year||'');
+const BRK_KEY = 'asfm-bracket-v2-'+((L.liveOdds||{}).year||'');
 let BRK = (()=>{ try{ return JSON.parse(localStorage.getItem(BRK_KEY))||{}; }catch(e){ return {}; } })();
 const saveBrk = ()=>{ try{ localStorage.setItem(BRK_KEY, JSON.stringify(BRK)); }catch(e){} };
 function erf(x){ const t=1/(1+0.3275911*Math.abs(x)); const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x); return x>=0?y:-y; }
@@ -184,7 +184,7 @@ function pickBracket(){
   const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
   if(O.playoffTeams!==8 || Object.keys(S).length<8) return '<p class="sub">Bracket unavailable for this format.</p>';
   const T = id => O.teams.find(t=>t.teamId===id);
-  const qf = [[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[S[a],S[b]]);
+  const qf = [[1,8],[3,6],[4,5],[2,7]].map(([a,b])=>[S[a],S[b]]);
   const qfW = qf.map((g,i)=>BRK['q'+i] && g.some(t=>t.teamId===BRK['q'+i]) ? T(BRK['q'+i]) : null);
   const sf = [[qfW[0],qfW[1]],[qfW[2],qfW[3]]];
   const sfW = sf.map((g,i)=>BRK['s'+i] && g.some(t=>t&&t.teamId===BRK['s'+i]) ? T(BRK['s'+i]) : null);
@@ -240,7 +240,7 @@ window.resetBrk = ()=>{ BRK={}; redrawBrk(); };
 window.autoBrk = ()=>{
   const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
   const fav=(a,b,wk)=> winP(a,b,wk)>=0.5?a:b;
-  const q=[[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>fav(S[a],S[b],po[0]));
+  const q=[[1,8],[3,6],[4,5],[2,7]].map(([a,b])=>fav(S[a],S[b],po[0]));
   q.forEach((t,i)=>BRK['q'+i]=t.teamId);
   const s=[fav(q[0],q[1],po[1]),fav(q[2],q[3],po[1])]; s.forEach((t,i)=>BRK['s'+i]=t.teamId);
   BRK.f=fav(s[0],s[1],po[2]).teamId; redrawBrk();

@@ -93,6 +93,61 @@ const sym = t => TICKERS[t.userId] || (t.manager||'?').toUpperCase().replace(/[^
 const chgOf = t => t.prevChamp==null ? 0 : (t.pChamp - t.prevChamp)*100;     // percentage points
 const arrow = c => c>0.05?'▲':(c<-0.05?'▼':'■');
 const dirCls = c => c>0.05?'up':(c<-0.05?'dn':'flat');
+/* Road to the Title: flow chart, band width = chance of reaching each round */
+function roadToTitle(O){
+  if(O.playoffTeams!==8) return '';
+  const by={}; O.teams.forEach(t=>{ if(t.seedNow<=8) by[t.seedNow]=t; });
+  const order=[1,8,3,6,4,5,2,7].map(s=>by[s]); if(order.some(t=>!t)) return '';
+  const COL=['#4fc3f7','#ff8a65','#81c784','#ffd54f','#ba68c8','#f06292','#4db6ac','#9fa8da'];
+  const U=46, inG=4, mG=20, top=46, bar=10;
+  const X=[200,450,680,880], W=1120;
+  const qf=[]; let y=top;
+  order.forEach((t,i)=>{ qf.push([y,y+U]); y+=U+(i%2===0?inG:(i<7?mG:0)); });
+  const H=y+18;
+  const mid=(a,b)=>(a+b)/2;
+  const stack=(idx,center,key)=>{
+    const hs=idx.map(i=>order[i][key]*U), tot=hs.reduce((a,b)=>a+b,0); let yy=center-tot/2; const out={};
+    idx.forEach((i,k)=>{ out[i]=[yy,yy+hs[k]]; yy+=hs[k]; }); return out; };
+  const sf={},fin={};
+  for(let m=0;m<4;m++) Object.assign(sf,stack([2*m,2*m+1],mid(qf[2*m][0],qf[2*m+1][1]),'pSemis'));
+  for(let h=0;h<2;h++) Object.assign(fin,stack([4*h,4*h+1,4*h+2,4*h+3],mid(qf[4*h][0],qf[4*h+3][1]),'pFinal'));
+  const ch=stack([0,1,2,3,4,5,6,7],mid(qf[0][0],qf[7][1]),'pChamp');
+  const flow=(x0,a,x1,b)=>{ if(b[1]-b[0]<0.05) return ''; const c=(x0+x1)/2;
+    return `M${x0},${a[0].toFixed(1)} C${c},${a[0].toFixed(1)} ${c},${b[0].toFixed(1)} ${x1},${b[0].toFixed(1)} L${x1},${b[1].toFixed(1)} C${c},${b[1].toFixed(1)} ${c},${a[1].toFixed(1)} ${x0},${a[1].toFixed(1)}Z`; };
+  const pc=p=>p>=0.9995?'100%':(p*100).toFixed(p<0.1?1:0)+'%';
+  const node=(x,r,col)=> r[1]-r[0]>0.3?`<rect x="${x}" y="${r[0].toFixed(1)}" width="${bar}" height="${(r[1]-r[0]).toFixed(1)}" rx="2" fill="${col}"/>`:'';
+  // % labels beside each column, nudged apart so small bands stay readable
+  const labels=(x,pos,key)=>{ const items=order.map((t,i)=>({i,y:mid(pos[i][0],pos[i][1]),p:t[key]})).filter(o=>o.p>=0.005).sort((a,b)=>a.y-b.y);
+    for(let k=1;k<items.length;k++) if(items[k].y-items[k-1].y<12.5) items[k].y=items[k-1].y+12.5;
+    return Object.fromEntries(items.map(o=>[o.i,`<text class="rt-pct" x="${x+bar+5}" y="${(o.y+4).toFixed(1)}">${pc(o.p)}</text>`])); };
+  const LS=labels(X[1],sf,'pSemis'), LF=labels(X[2],fin,'pFinal');
+  const teams=order.map((t,i)=>{ const c=COL[i], cy=mid(qf[i][0],qf[i][1]);
+    const tip=`${t.manager} (#${t.seedNow}) · Semis ${pc(t.pSemis)} · Final ${pc(t.pFinal)} · Title ${pc(t.pChamp)}`;
+    return `<g class="rt-team"><title>${esc(tip)}</title>
+      <path d="${flow(X[0]+bar,qf[i],X[1],sf[i])}" fill="${c}" opacity=".55"/>
+      <path d="${flow(X[1]+bar,sf[i],X[2],fin[i])}" fill="${c}" opacity=".55"/>
+      <path d="${flow(X[2]+bar,fin[i],X[3],ch[i])}" fill="${c}" opacity=".55"/>
+      ${node(X[0],qf[i],c)}${node(X[1],sf[i],c)}${node(X[2],fin[i],c)}${node(X[3],ch[i],c)}
+      ${LS[i]||''}${LF[i]||''}
+      <clipPath id="rtClip${i}"><rect x="${X[0]-182}" y="${cy-15}" width="30" height="30" rx="7"/></clipPath>
+      <image href="${esc(t.logo||'')}" x="${X[0]-182}" y="${cy-15}" width="30" height="30" clip-path="url(#rtClip${i})" preserveAspectRatio="xMidYMid slice"/>
+      <text class="rt-seed" x="${X[0]-196}" y="${cy+5}" text-anchor="middle">${t.seedNow}</text>
+      <text class="rt-name" x="${X[0]-142}" y="${cy+5}">${esc(t.manager)}</text>
+    </g>`; }).join('');
+  const legend=order.map((t,i)=>({t,i})).sort((a,b)=>b.t.pChamp-a.t.pChamp).map(({t,i},k)=>{
+    const ly=mid(qf[0][0],qf[7][1])-4*26+k*26+8;
+    return `<g class="rt-leg"><rect x="${X[3]+26}" y="${ly-10}" width="12" height="12" rx="3" fill="${COL[i]}"/>
+      <text class="rt-ln" x="${X[3]+46}" y="${ly}">${esc(t.manager)}</text><text class="rt-lp" x="${W-8}" y="${ly}" text-anchor="end">${pc(t.pChamp)}</text></g>`; }).join('');
+  const hd=(x,txt)=>`<text class="rt-h" x="${x+bar/2}" y="22" text-anchor="middle">${txt}</text>`;
+  const po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
+  return `<div class="nq-sec">Road to the Title</div>
+  <div class="rt-wrap"><svg class="rt-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each playoff team's chance of reaching each round">
+    <defs><clipPath id="rtWipe"><rect x="0" y="0" width="0" height="${H}"><animate attributeName="width" from="0" to="${W}" dur="1.8s" begin="0.2s" fill="freeze" calcMode="spline" keySplines=".2 .8 .2 1" keyTimes="0;1"/></rect></clipPath></defs>
+    ${hd(X[0],'Quarterfinals · Wk '+po[0])}${hd(X[1],'Semifinals · Wk '+po[1])}${hd(X[2],'Final · Wk '+po[2])}${hd(X[3],'Champion')}
+    <g clip-path="url(#rtWipe)">${teams}</g>
+    ${legend}
+  </svg></div>`;
+}
 function keyCell(t){
   const k=t.keyPlayer; if(!k) return '';
   const img = k.pos==='DEF' ? `https://sleepercdn.com/images/team_logos/nfl/${String(k.id).toLowerCase()}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${k.id}.jpg`;
@@ -154,6 +209,7 @@ function odds(){
       <th class="nq-symc">Sym</th><th class="nq-teamc">Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
       <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th class="nq-fit">Key Player</th><th class="nq-fit">Playoff Matchups</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
+    ${roadToTitle(O)}
   </div>
   <div class="section-t">Your Bracket · Pick Every Game</div>
   <div id="nqBrk">${pickBracket()}</div>

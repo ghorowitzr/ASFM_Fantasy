@@ -384,17 +384,10 @@ def update_derived(L, Y, league, team, rosters, players, picks, last_week):
         L["steals"]["allTime"] = sorted(L["steals"]["allTime"] + L["steals"]["byYear"][str(Y)],
                                         key=lambda r: -r["vode"])[:len(L["steals"]["allTime"]) or 30]
 
-    # trades: points each player scored for the team that received him, only while he stayed on its roster
+    # trades: each side's points from the players it received, rest of season
     pt = ZoneInfo("America/Los_Angeles")
-    rid_of = {t["userId"]: r for r, t in team.items()}
-    held = {}                                   # (week, roster_id) -> {player_id: points}
-    for w in range(1, last_week + 1):
-        for m in get(f"/league/{league['league_id']}/matchups/{w}"):
-            pp = m.get("players_points") or {}
-            held[(w, m["roster_id"])] = {p: pp.get(p, 0) or 0 for p in (m.get("players") or [])}
-    def after(pid, start, uid):
-        r = rid_of.get(uid)
-        return round(sum(held.get((w, r), {}).get(pid, 0) for w in range(start, last_week + 1)), 1)
+    def after(pid, start):
+        return round(sum((weekly[w].get(pid) or {}).get("pts_ppr") or 0 for w in weekly if w >= start), 1)
     tm = {r["name"]: dict(r) for r in L["tradeMaster"]}
     new_mistakes = []
     for t in [t for t in L["trades"] if t["year"] == Y]:
@@ -405,7 +398,7 @@ def update_derived(L, Y, league, team, rosters, players, picks, last_week):
             for it in leg["items"]:
                 if it.get("type") != "player" or not it.get("id"):
                     continue
-                v = after(it["id"], start, leg["to"]["userId"])
+                v = after(it["id"], start)
                 to, frm = leg["to"]["manager"], leg["from"]["manager"]
                 sides[to]["players"].append({"name": it["name"], "pos": it["pos"], "pts": v})
                 sides[to]["total"] += v

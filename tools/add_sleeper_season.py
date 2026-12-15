@@ -430,6 +430,8 @@ def update_derived(L, Y, league, team, rosters, players, picks, last_week):
 SIMS = 50000
 OUT = {"IR", "Sus", "PUP", "NA"}        # out for the rest of the season
 SHORT = {"Out": 0.0, "Doubtful": 0.3}    # game-status tags: only applied to the next week
+# players known to be playing despite an injury tag (Sleeper id -> name, for reference)
+PLAYING = {"9221": "Jahmyr Gibbs", "9487": "Parker Washington"}
 LINEUP = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"]
 FLEX_OK = {"RB", "WR", "TE"}
 
@@ -502,10 +504,15 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     def expect(pid, w):
         p = players.get(pid, {})
         nfl = p.get("team") or (pid if p.get("position") == "DEF" else None)
-        if not nfl or nfl not in playing[w] or p.get("injury_status") in OUT:
+        forced = pid in PLAYING
+        if not nfl or nfl not in playing[w] or (p.get("injury_status") in OUT and not forced):
             return 0.0
         avg, gp = ppg(pid)
         pr = (proj[w].get(pid) or {}).get("pts_ppr") or 0
+        if forced:
+            if pr <= 0:
+                pr = avg                            # no projection because of the tag: use his own average
+            return 0.75 * avg + 0.25 * pr
         if pr > 0:
             wt = 0.25 if gp >= 4 else 0.75         # 75% points per game; lean on the projection for small samples
             val = (1 - wt) * avg + wt * pr
@@ -696,7 +703,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 o = opp_of.get((nxt, nfl))
                 rows_.append({"slot": slot, "id": pid, "name": pname_(pid), "pos": pos, "nfl": nfl,
                               "opp": o, "ha": ha.get((nxt, nfl), ""), "oppRank": rank_pos.get(pos, {}).get(o),
-                              "exp": round(v, 1), "inj": pl.get("injury_status")})
+                              "exp": round(v, 1), "inj": None if pid in PLAYING else pl.get("injury_status")})
                 break
         lineups[r] = rows_
 

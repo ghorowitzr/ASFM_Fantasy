@@ -99,6 +99,9 @@ def strip_year(L, Y):
     before = L.get("_recordsBefore", {}).pop(str(Y), None)
     if before:   # the record book exactly as it was before this season was merged in
         L["records"] = before
+    derived = L.get("_derivedBefore", {}).pop(str(Y), None)
+    if derived:  # draft steals, worst trades and trade master as they were before this season
+        L.update(derived)
 
 
 def recount_h2h(d):
@@ -258,7 +261,7 @@ def main():
             legs = defaultdict(list)   # (from, to) -> items
             for pid, to in (t.get("adds") or {}).items():
                 frm = (t.get("drops") or {}).get(pid)
-                legs[(frm, to)].append({"type": "player", "name": pname(pid), "pos": ppos(pid)})
+                legs[(frm, to)].append({"type": "player", "name": pname(pid), "pos": ppos(pid), "id": pid})
             for dp in t.get("draft_picks") or []:
                 legs[(dp["previous_owner_id"], dp["owner_id"])].append(
                     {"type": "pick", "desc": f"{dp['season']} round {dp['round']} pick"})
@@ -322,6 +325,16 @@ def main():
     merge("nailbiters", game_rows, lambda r: r["margin"])
     merge("highestScoring", game_rows, lambda r: -r["total"])
     merge("topPlayerGames", [{**g, "team": tl(g["team"])} for g in games_played], lambda r: -r["pts"])
+    if last_week >= reg_end:            # regular season complete: the season-long records
+        season_rows = [{"year": Y, "manager": t["manager"], "teamName": t["teamName"], "logo": t["logo"],
+                        "wins": t["wins"], "losses": t["losses"], "pf": t["pf"], "pa": t["pa"],
+                        "winPct": round(t["wins"] / max(1, t["wins"] + t["losses"] + t["draws"]), 4), "rank": None}
+                       for t in teams]
+        merge("bestSeasonPF", season_rows, lambda r: -r["pf"])
+        merge("bestSeasonRec", season_rows, lambda r: (-r["winPct"], -r["wins"], -r["pf"]))
+
+    # ---- draft steals, worst trades, trade master ------------------------
+    update_derived(L, Y, league, team, rosters, players, picks, last_week)
 
     # ---- live championship odds -----------------------------------------
     L["liveOdds"] = None if season_done else live_odds(
@@ -332,6 +345,86 @@ def main():
     leader = teams[0]
     print(f"Added {Y} through week {last_week}: {len(trades)} trades, {len(picks)} draft picks. "
           f"Leader: {leader['manager']} ({leader['wins']}-{leader['losses']}).")
+
+
+def update_derived(L, Y, league, team, rosters, players, picks, last_week):
+    """Fold this season into the draft steals, the most lopsided trades and the trade master table."""
+    import copy
+    import math
+    from zoneinfo import ZoneInfo
+    L.setdefault("_derivedBefore", {})[str(Y)] = copy.deepcopy(
+        {"steals": L["steals"], "mistakes": L["mistakes"], "tradeMaster": L["tradeMaster"]})
+    season = get(f"/stats/nfl/regular/{Y}?season_type=regular")
+    weekly = {w: get(f"/stats/nfl/regular/{Y}/{w}") for w in range(1, last_week + 1)}
+    pts = lambda pid: (season.get(pid) or {}).get("pts_ppr") or 0.0
+
+    # draft steals: season points against what that pick usually produces (fit to past drafts)
+    hist = [(r["pick"], r["exp"]) for rows in L["steals"]["byYear"].values() for r in rows]
+    n = len(hist)
+    if picks and n > 2:
+        xs = [math.log(p) for p, _ in hist]; ys = [e for _, e in hist]
+        mx, my = sum(xs) / n, sum(ys) / n
+        b = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+        a = my - b * mx
+        scale = min(1.0, last_week / 17)          # past seasons ran 17 weeks; this one is partial
+        rows = []
+        for p in picks:
+            pid = p["player_id"]
+            pp = round(pts(pid), 1)
+            exp = round(max(0.0, (a + b * math.log(p["pick_no"])) * scale), 1)
+            t = team.get(p["roster_id"], {})
+            rows.append({"pick": p["pick_no"], "round": p["round"], "playerId": pid,
+                         "playerName": f"{p['metadata'].get('first_name', '')} {p['metadata'].get('last_name', '')}".strip(),
+                         "pos": p["metadata"].get("position"), "teamId": str(p["roster_id"]), "pts": pp,
+                         "year": Y, "manager": t.get("manager"), "logo": t.get("logo"),
+                         "exp": exp, "vode": round(pp - exp, 1)})
+        for k, r in enumerate(sorted(rows, key=lambda r: -r["pts"]), 1):
+            r["prodRank"] = k
+        L["steals"]["byYear"][str(Y)] = sorted(rows, key=lambda r: -r["vode"])[:12]
+        L["steals"]["allTime"] = sorted(L["steals"]["allTime"] + L["steals"]["byYear"][str(Y)],
+                                        key=lambda r: -r["vode"])[:len(L["steals"]["allTime"]) or 30]
+
+    # trades: each side's points from the players it received, rest of season
+    pt = ZoneInfo("America/Los_Angeles")
+    def after(pid, start):
+        return round(sum((weekly[w].get(pid) or {}).get("pts_ppr") or 0 for w in weekly if w >= start), 1)
+    tm = {r["name"]: dict(r) for r in L["tradeMaster"]}
+    new_mistakes = []
+    for t in [t for t in L["trades"] if t["year"] == Y]:
+        when = datetime.strptime(t["date"], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).astimezone(pt)
+        start = t["week"] if when.weekday() in (1, 2) else t["week"] + 1   # Tue/Wed trades count that week
+        sides = defaultdict(lambda: {"players": [], "total": 0.0})
+        for leg in t["legs"]:
+            for it in leg["items"]:
+                if it.get("type") != "player" or not it.get("id"):
+                    continue
+                v = after(it["id"], start)
+                to, frm = leg["to"]["manager"], leg["from"]["manager"]
+                sides[to]["players"].append({"name": it["name"], "pos": it["pos"], "pts": v})
+                sides[to]["total"] += v
+                sides[to]["uid"], sides[to]["logo"] = leg["to"]["userId"], leg["to"]["logo"]
+                for name, key in ((to, "gain"), (frm, "loss")):
+                    r = tm.setdefault(name, {"name": name, "gain": 0.0, "loss": 0.0, "net": 0.0, "perSeason": 0.0, "_n": 0})
+                    r[key] = round(r[key] + v, 1)
+        if len(sides) == 2:
+            (an, A), (bn, B) = sorted(sides.items(), key=lambda kv: -kv[1]["total"])
+            if A["total"] - B["total"] > 0:
+                new_mistakes.append({"year": Y, "week": t["week"], "weeksLeft": max(0, 17 - t["week"]), "date": t["date"],
+                                     "winner": {"uid": A.get("uid"), "manager": an, "logo": A.get("logo"), "players": A["players"], "total": round(A["total"], 1)},
+                                     "loser": {"uid": B.get("uid"), "manager": bn, "logo": B.get("logo"), "players": B["players"], "total": round(B["total"], 1)},
+                                     "diffTotal": round(A["total"] - B["total"], 1)})
+    L["mistakes"] = sorted(L["mistakes"] + new_mistakes, key=lambda m: -m["diffTotal"])[:len(L["mistakes"]) or 15]
+    active = {t["manager"] for t in team.values()}
+    old = {r["name"]: r for r in L["_derivedBefore"][str(Y)]["tradeMaster"]}
+    for name, r in tm.items():
+        o = old.get(name)
+        seasons = (round(o["net"] / o["perSeason"]) if o and o.get("perSeason") else (
+            max(1, next((e["seasons"] for e in L["leaderboard"] if e["name"] == name), 1) - 1) if o else 0))
+        seasons += 1 if name in active else 0
+        r["net"] = round(r["gain"] - r["loss"], 1)
+        r["perSeason"] = round(r["net"] / max(1, seasons), 1)
+        r.pop("_n", None)
+    L["tradeMaster"] = sorted(tm.values(), key=lambda r: -r["net"])
 
 
 SIMS = 50000

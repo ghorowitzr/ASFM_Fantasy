@@ -108,7 +108,7 @@ function matchupHub(O){
       <span class="mu-faces">${logo(faceOf(a),a.manager,44)}${logo(faceOf(b),b.manager,44)}</span>
       <span class="mu-tn"><b>${esc(a.manager)}</b> <i>vs</i> <b>${esc(b.manager)}</b></span>
       <span class="mu-tp">#${a.seedNow} ${Math.round(p*100)}% · ${Math.round((1-p)*100)}% #${b.seedNow}</span></button>`; }).join('');
-  return `<div class="nq-sec">In-Depth Matchups · Week ${wk}</div>
+  return `<div class="section-t">In-Depth Matchups · Week ${wk}</div>
     <div class="mu-tabs">${tabs}</div>
     <div id="muDetail">${muDetail(pairs[Math.min(MU_SEL,pairs.length-1)],O)}</div>`;
 }
@@ -119,14 +119,29 @@ function muHistory(a,b){
   const h = L.h2h[a.userId+'|'+b.userId] || {games:[]};
   const g = h.games.slice().sort((x,y)=>x.year-y.year||x.week-y.week);
   const rec = arr => { const w=arr.filter(x=>x.result==='W').length, l=arr.filter(x=>x.result==='L').length, t=arr.length-w-l; return `${w}-${l}${t?'-'+t:''}`; };
-  const reg=g.filter(x=>x.kind==='reg'), po=g.filter(x=>x.kind!=='reg');
+  const reg=g.filter(x=>x.kind==='reg');
+  const roundName = m => { const l=m.roundLabel||''; if(/^(Championship|Fantasy Super Bowl)$/.test(l)) return 'Final';
+    if(l) return l; return m.round===2?'5th Place Semifinal':'Playoffs'; };
+  const titlePath = l => /^(Quarterfinal|Semifinal|Final)$/.test(l);
+  const pm=[];
+  Object.keys(L.brackets||{}).forEach(y=>(L.brackets[y]||[]).forEach(m=>{
+    if(m.bracket!=='Championship'||!m.t1||!m.t2) return;
+    const u1=m.t1.userId,u2=m.t2.userId;
+    if(!((u1===a.userId&&u2===b.userId)||(u1===b.userId&&u2===a.userId))) return;
+    const A=u1===a.userId?{t:m.t1,p:m.p1}:{t:m.t2,p:m.p2}, B=u1===a.userId?{t:m.t2,p:m.p2}:{t:m.t1,p:m.p1};
+    const lab=roundName(m);
+    pm.push({year:+y,week:m.week,lab,title:titlePath(lab),A,B,win:m.winnerUid===a.userId?'a':m.winnerUid===b.userId?'b':(A.p>B.p?'a':'b')});
+  }));
+  pm.sort((x,y)=>y.year-x.year||y.week-x.week);
+  const po=pm.map(x=>({result:x.win==='a'?'W':'L'}));
   let streak='—'; if(g.length){ const last=g[g.length-1].result; let n=0; for(let k=g.length-1;k>=0&&g[k].result===last;k--) n++; streak = last==='T'?`${n} tie`:`${last==='W'?esc(a.manager):esc(b.manager)} ${n}`; }
   const big = side => { const arr=g.filter(x=>side==='a'?x.result==='W':x.result==='L'); if(!arr.length) return '—';
     const m=arr.reduce((p,c)=>Math.abs(c.pf-c.pa)>Math.abs(p.pf-p.pa)?c:p); return `${Math.max(m.pf,m.pa).toFixed(1)}–${Math.min(m.pf,m.pa).toFixed(1)} <small>${m.year} wk ${m.week}</small>`; };
   const avg = k => g.length ? (g.reduce((s,x)=>s+x[k],0)/g.length).toFixed(1) : '—';
   const kindLbl = k => k==='final'?'Final':k==='playoff'?'Playoffs':k==='reg'?'Reg':'Playoffs';
   const recent = g.slice(-6).reverse().map(x=>`<div class="mu-g ${x.result==='W'?'a':x.result==='L'?'b':''}"><span>${x.year} · wk ${x.week}${x.kind!=='reg'?` · <em>${kindLbl(x.kind)}</em>`:''}</span><b>${x.pf.toFixed(1)}</b><i>–</i><b>${x.pa.toFixed(1)}</b></div>`).join('');
-  const poList = po.map(x=>`<div class="mu-g ${x.result==='W'?'a':'b'}"><span>${x.year} · <em>${kindLbl(x.kind)}</em></span><b>${x.pf.toFixed(1)}</b><i>–</i><b>${x.pa.toFixed(1)}</b></div>`).join('');
+  const poList = pm.map(x=>{ const sd=(S,cls,won)=>`<div class="mu-ps ${cls} ${won?'won':''}">${logo(S.t.logo,S.t.teamName,30)}<div class="mu-pt"><b>${esc(S.t.teamName)}</b><small>${esc(S.t.manager)}</small></div><span class="mu-psc">${(+S.p).toFixed(1)}</span></div>`;
+    return `<div class="mu-pg ${x.title?'title':''}"><div class="mu-ph"><b>${x.year}</b><span>${esc(x.lab)}${x.lab==='Final'?' 🏆':''}</span><small>Week ${x.week}</small></div>${sd(x.A,'a',x.win==='a')}${sd(x.B,'b',x.win==='b')}</div>`; }).join('');
   return {g, html:`<div class="mu-hist">
       <div class="mu-stat big"><small>All-time</small><b>${rec(g)}</b><span>${g.length} games</span></div>
       <div class="mu-stat"><small>Regular season</small><b>${rec(reg)}</b></div>
@@ -136,7 +151,8 @@ function muHistory(a,b){
       <div class="mu-stat"><small>Biggest ${esc(a.manager)} win</small><b>${big('a')}</b></div>
       <div class="mu-stat"><small>Biggest ${esc(b.manager)} win</small><b>${big('b')}</b></div>
     </div>
-    ${g.length?`<div class="mu-cols"><div><div class="mu-h">Recent meetings</div>${recent}</div>${po.length?`<div><div class="mu-h">Playoff meetings</div>${poList}</div>`:''}</div>`:''}`};
+    ${pm.length?`<div class="mu-h">Playoff meetings</div><div class="mu-pgs">${poList}</div>`:`<div class="mu-h">Playoff meetings</div><p class="sub" style="margin:0">Never met in the playoffs.</p>`}
+    ${g.length?`<div class="mu-h">Recent meetings</div><div class="mu-recent">${recent}</div>`:''}`};
 }
 function muDetail(pair,O){
   const [a,b]=pair, wk=O.lineupWeek, p=winP(a,b,wk);
@@ -236,8 +252,8 @@ function odds(){
       <th class="nq-symc">Sym</th><th class="nq-teamc">Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
       <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th class="nq-fit">Key Player</th><th class="nq-fit">Playoff Matchups</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    ${matchupHub(O)}
   </div>
+  ${matchupHub(O)}
   <div class="section-t">Your Bracket · Pick Every Game</div>
   <div id="nqBrk">${pickBracket()}</div>
   <div class="nq" style="margin-top:34px;padding-top:2px">

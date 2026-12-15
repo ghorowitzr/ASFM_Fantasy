@@ -583,6 +583,30 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             row.append({"week": w, "ease": round((num / den - 1) * 100, 1) if den else 0.0})
         sos[r] = row
 
+    # ---- next-week lineup, slot by slot, for the matchup breakdowns ----
+    ha = {}
+    for g in sched:
+        ha[(g["week"], g["home"])] = "vs"; ha[(g["week"], g["away"])] = "@"
+    rank_pos = {pos: {t: k + 1 for k, t in enumerate(sorted(f, key=lambda t: -f[t]))} for pos, f in factor.items()}
+    nxt = weeks_left[0]
+    lineups = {}
+    for r in rids:
+        pool = sorted(((expect(p, nxt), players.get(p, {}).get("position"), p) for p in (rosters[r].get("players") or [])), reverse=True)
+        used, rows_ = set(), []
+        for slot in LINEUP:
+            for v, pos, pid in pool:
+                if pid in used or not (pos == slot or (slot == "FLEX" and pos in FLEX_OK)):
+                    continue
+                used.add(pid)
+                pl = players.get(pid, {})
+                nfl = pl.get("team") or (pid if pos == "DEF" else None)
+                o = opp_of.get((nxt, nfl))
+                rows_.append({"slot": slot, "id": pid, "name": pname_(pid), "pos": pos, "nfl": nfl,
+                              "opp": o, "ha": ha.get((nxt, nfl), ""), "oppRank": rank_pos.get(pos, {}).get(o),
+                              "exp": round(v, 1), "inj": pl.get("injury_status")})
+                break
+        lineups[r] = rows_
+
     out = []
     for r in rids:
         i = idx[r]
@@ -596,7 +620,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                     "prevChamp": round(float(before["champ"][i]), 4) if before else None,
                     "prevPlayoffs": round(float(before["made"][i]), 4) if before else None,
                     "american": american(pc), "decimal": round(1 / pc, 2) if pc > 0 else None,
-                    "keyPlayer": key.get(r), "matchups": sos.get(r)})
+                    "keyPlayer": key.get(r), "matchups": sos.get(r), "lineup": lineups.get(r)})
     out.sort(key=lambda t: (-t["pChamp"], -t["pPlayoffs"], t["seedNow"]))
     games = [{"week": w, "t1": {**team[a], "teamId": str(a)}, "t2": {**team[b], "teamId": str(b)},
               "p1": round(p, 4), "p2": round(1 - p, 4), "ml1": american(p), "ml2": american(1 - p),
@@ -605,7 +629,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     print(f"Live odds: {SIMS:,} sims, weekly SD {sd:.1f}. Favorite: {out[0]['manager']} {out[0]['pChamp']:.1%}")
     return {"year": Y, "generated": stamp, "sims": SIMS, "throughWeek": last_week, "weeklySD": round(sd, 1),
-            "weeksLeft": weeks_left, "playoffWeekStart": po_start, "playoffTeams": n_po,
+            "weeksLeft": weeks_left, "playoffWeekStart": po_start, "playoffTeams": n_po, "lineupWeek": weeks_left[0],
             "teams": out, "games": games}
 
 

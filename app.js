@@ -93,61 +93,88 @@ const sym = t => TICKERS[t.userId] || (t.manager||'?').toUpperCase().replace(/[^
 const chgOf = t => t.prevChamp==null ? 0 : (t.pChamp - t.prevChamp)*100;     // percentage points
 const arrow = c => c>0.05?'▲':(c<-0.05?'▼':'■');
 const dirCls = c => c>0.05?'up':(c<-0.05?'dn':'flat');
-/* Road to the Title: flow chart, band width = chance of reaching each round */
-function roadToTitle(O){
-  if(O.playoffTeams!==8) return '';
-  const by={}; O.teams.forEach(t=>{ if(t.seedNow<=8) by[t.seedNow]=t; });
-  const order=[1,8,4,5,3,6,2,7].map(s=>by[s]); if(order.some(t=>!t)) return '';
-  const COL=['#4fc3f7','#ff8a65','#81c784','#ffd54f','#ba68c8','#f06292','#4db6ac','#9fa8da'];
-  const U=46, inG=4, mG=20, top=46, bar=10;
-  const X=[200,450,680,880], W=1120;
-  const qf=[]; let y=top;
-  order.forEach((t,i)=>{ qf.push([y,y+U]); y+=U+(i%2===0?inG:(i<7?mG:0)); });
-  const H=y+18;
-  const mid=(a,b)=>(a+b)/2;
-  const stack=(idx,center,key)=>{
-    const hs=idx.map(i=>order[i][key]*U), tot=hs.reduce((a,b)=>a+b,0); let yy=center-tot/2; const out={};
-    idx.forEach((i,k)=>{ out[i]=[yy,yy+hs[k]]; yy+=hs[k]; }); return out; };
-  const sf={},fin={};
-  for(let m=0;m<4;m++) Object.assign(sf,stack([2*m,2*m+1],mid(qf[2*m][0],qf[2*m+1][1]),'pSemis'));
-  for(let h=0;h<2;h++) Object.assign(fin,stack([4*h,4*h+1,4*h+2,4*h+3],mid(qf[4*h][0],qf[4*h+3][1]),'pFinal'));
-  const ch=stack([0,1,2,3,4,5,6,7],mid(qf[0][0],qf[7][1]),'pChamp');
-  const flow=(x0,a,x1,b)=>{ if(b[1]-b[0]<0.05) return ''; const c=(x0+x1)/2;
-    return `M${x0},${a[0].toFixed(1)} C${c},${a[0].toFixed(1)} ${c},${b[0].toFixed(1)} ${x1},${b[0].toFixed(1)} L${x1},${b[1].toFixed(1)} C${c},${b[1].toFixed(1)} ${c},${a[1].toFixed(1)} ${x0},${a[1].toFixed(1)}Z`; };
-  const pc=p=>p>=0.9995?'100%':(p*100).toFixed(p<0.1?1:0)+'%';
-  const node=(x,r,col)=> r[1]-r[0]>0.3?`<rect x="${x}" y="${r[0].toFixed(1)}" width="${bar}" height="${(r[1]-r[0]).toFixed(1)}" rx="2" fill="${col}"/>`:'';
-  // % labels beside each column, nudged apart so small bands stay readable
-  const labels=(x,pos,key)=>{ const items=order.map((t,i)=>({i,y:mid(pos[i][0],pos[i][1]),p:t[key]})).filter(o=>o.p>=0.005).sort((a,b)=>a.y-b.y);
-    for(let k=1;k<items.length;k++) if(items[k].y-items[k-1].y<12.5) items[k].y=items[k-1].y+12.5;
-    return Object.fromEntries(items.map(o=>[o.i,`<text class="rt-pct" x="${x+bar+5}" y="${(o.y+4).toFixed(1)}">${pc(o.p)}</text>`])); };
-  const LS=labels(X[1],sf,'pSemis'), LF=labels(X[2],fin,'pFinal');
-  const teams=order.map((t,i)=>{ const c=COL[i], cy=mid(qf[i][0],qf[i][1]);
-    const tip=`${t.manager} (#${t.seedNow}) · Semis ${pc(t.pSemis)} · Final ${pc(t.pFinal)} · Title ${pc(t.pChamp)}`;
-    return `<g class="rt-team"><title>${esc(tip)}</title>
-      <path d="${flow(X[0]+bar,qf[i],X[1],sf[i])}" fill="${c}" opacity=".55"/>
-      <path d="${flow(X[1]+bar,sf[i],X[2],fin[i])}" fill="${c}" opacity=".55"/>
-      <path d="${flow(X[2]+bar,fin[i],X[3],ch[i])}" fill="${c}" opacity=".55"/>
-      ${node(X[0],qf[i],c)}${node(X[1],sf[i],c)}${node(X[2],fin[i],c)}${node(X[3],ch[i],c)}
-      ${LS[i]||''}${LF[i]||''}
-      <clipPath id="rtClip${i}"><rect x="${X[0]-182}" y="${cy-15}" width="30" height="30" rx="7"/></clipPath>
-      <image href="${esc(t.logo||'')}" x="${X[0]-182}" y="${cy-15}" width="30" height="30" clip-path="url(#rtClip${i})" preserveAspectRatio="xMidYMid slice"/>
-      <text class="rt-seed" x="${X[0]-196}" y="${cy+5}" text-anchor="middle">${t.seedNow}</text>
-      <text class="rt-name" x="${X[0]-142}" y="${cy+5}">${esc(t.manager)}</text>
-    </g>`; }).join('');
-  const legend=order.map((t,i)=>({t,i})).sort((a,b)=>b.t.pChamp-a.t.pChamp).map(({t,i},k)=>{
-    const ly=mid(qf[0][0],qf[7][1])-4*26+k*26+8;
-    return `<g class="rt-leg"><rect x="${X[3]+26}" y="${ly-10}" width="12" height="12" rx="3" fill="${COL[i]}"/>
-      <text class="rt-ln" x="${X[3]+46}" y="${ly}">${esc(t.manager)}</text><text class="rt-lp" x="${W-8}" y="${ly}" text-anchor="end">${pc(t.pChamp)}</text></g>`; }).join('');
-  const hd=(x,txt)=>`<text class="rt-h" x="${x+bar/2}" y="22" text-anchor="middle">${txt}</text>`;
-  const po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
-  return `<div class="nq-sec">Road to the Title</div>
-  <div class="rt-wrap"><svg class="rt-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each playoff team's chance of reaching each round">
-    <defs><clipPath id="rtWipe"><rect x="0" y="0" width="0" height="${H}"><animate attributeName="width" from="0" to="${W}" dur="1.8s" begin="0.2s" fill="freeze" calcMode="spline" keySplines=".2 .8 .2 1" keyTimes="0;1"/></rect></clipPath></defs>
-    ${hd(X[0],'Quarterfinals · Wk '+po[0])}${hd(X[1],'Semifinals · Wk '+po[1])}${hd(X[2],'Final · Wk '+po[2])}${hd(X[3],'Champion')}
-    <g clip-path="url(#rtWipe)">${teams}</g>
-    ${legend}
-  </svg></div>`;
+/* In-depth matchups: pick a quarterfinal, see history, lineups and odds */
+let MU_SEL = 0;
+const faceOf = t => { const e = LB.find(x=>x.userId===t.userId); return (e && e.photo) || t.logo; };
+function muPairs(O){
+  const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
+  return [[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[by[a],by[b]]).filter(p=>p[0]&&p[1]);
 }
+function matchupHub(O){
+  const pairs = muPairs(O); if(!pairs.length) return '';
+  const wk = O.lineupWeek;
+  const tabs = pairs.map(([a,b],i)=>{ const p=winP(a,b,wk);
+    return `<button class="mu-tab ${i===MU_SEL?'on':''}" onclick="pickMu(${i})">
+      <span class="mu-faces">${logo(faceOf(a),a.manager,44)}${logo(faceOf(b),b.manager,44)}</span>
+      <span class="mu-tn"><b>${esc(a.manager)}</b> <i>vs</i> <b>${esc(b.manager)}</b></span>
+      <span class="mu-tp">#${a.seedNow} ${Math.round(p*100)}% · ${Math.round((1-p)*100)}% #${b.seedNow}</span></button>`; }).join('');
+  return `<div class="nq-sec">In-Depth Matchups · Week ${wk}</div>
+    <div class="mu-tabs">${tabs}</div>
+    <div id="muDetail">${muDetail(pairs[Math.min(MU_SEL,pairs.length-1)],O)}</div>`;
+}
+window.pickMu = i => { MU_SEL=i; const O=L.liveOdds; const pairs=muPairs(O);
+  document.querySelectorAll('.mu-tab').forEach((el,k)=>el.classList.toggle('on',k===i));
+  const d=document.getElementById('muDetail'); if(d){ d.innerHTML=muDetail(pairs[i],O); d.classList.remove('mu-in'); void d.offsetWidth; d.classList.add('mu-in'); } };
+function muHistory(a,b){
+  const h = L.h2h[a.userId+'|'+b.userId] || {games:[]};
+  const g = h.games.slice().sort((x,y)=>x.year-y.year||x.week-y.week);
+  const rec = arr => { const w=arr.filter(x=>x.result==='W').length, l=arr.filter(x=>x.result==='L').length, t=arr.length-w-l; return `${w}-${l}${t?'-'+t:''}`; };
+  const reg=g.filter(x=>x.kind==='reg'), po=g.filter(x=>x.kind!=='reg');
+  let streak='—'; if(g.length){ const last=g[g.length-1].result; let n=0; for(let k=g.length-1;k>=0&&g[k].result===last;k--) n++; streak = last==='T'?`${n} tie`:`${last==='W'?esc(a.manager):esc(b.manager)} ${n}`; }
+  const big = side => { const arr=g.filter(x=>side==='a'?x.result==='W':x.result==='L'); if(!arr.length) return '—';
+    const m=arr.reduce((p,c)=>Math.abs(c.pf-c.pa)>Math.abs(p.pf-p.pa)?c:p); return `${Math.max(m.pf,m.pa).toFixed(1)}–${Math.min(m.pf,m.pa).toFixed(1)} <small>${m.year} wk ${m.week}</small>`; };
+  const avg = k => g.length ? (g.reduce((s,x)=>s+x[k],0)/g.length).toFixed(1) : '—';
+  const kindLbl = k => k==='final'?'Final':k==='playoff'?'Playoffs':k==='reg'?'Reg':'Playoffs';
+  const recent = g.slice(-6).reverse().map(x=>`<div class="mu-g ${x.result==='W'?'a':x.result==='L'?'b':''}"><span>${x.year} · wk ${x.week}${x.kind!=='reg'?` · <em>${kindLbl(x.kind)}</em>`:''}</span><b>${x.pf.toFixed(1)}</b><i>–</i><b>${x.pa.toFixed(1)}</b></div>`).join('');
+  const poList = po.map(x=>`<div class="mu-g ${x.result==='W'?'a':'b'}"><span>${x.year} · <em>${kindLbl(x.kind)}</em></span><b>${x.pf.toFixed(1)}</b><i>–</i><b>${x.pa.toFixed(1)}</b></div>`).join('');
+  return {g, html:`<div class="mu-hist">
+      <div class="mu-stat big"><small>All-time</small><b>${rec(g)}</b><span>${g.length} games</span></div>
+      <div class="mu-stat"><small>Regular season</small><b>${rec(reg)}</b></div>
+      <div class="mu-stat"><small>Playoffs</small><b>${po.length?rec(po):'—'}</b><span>${po.length?po.length+' meeting'+(po.length>1?'s':''):'never met'}</span></div>
+      <div class="mu-stat"><small>Avg score</small><b>${avg('pf')} – ${avg('pa')}</b></div>
+      <div class="mu-stat"><small>Streak</small><b>${streak}</b></div>
+      <div class="mu-stat"><small>Biggest ${esc(a.manager)} win</small><b>${big('a')}</b></div>
+      <div class="mu-stat"><small>Biggest ${esc(b.manager)} win</small><b>${big('b')}</b></div>
+    </div>
+    ${g.length?`<div class="mu-cols"><div><div class="mu-h">Recent meetings</div>${recent}</div>${po.length?`<div><div class="mu-h">Playoff meetings</div>${poList}</div>`:''}</div>`:''}`};
+}
+function muDetail(pair,O){
+  const [a,b]=pair, wk=O.lineupWeek, p=winP(a,b,wk);
+  const ta=(a.lineup||[]).reduce((s,x)=>s+x.exp,0), tb=(b.lineup||[]).reduce((s,x)=>s+x.exp,0);
+  const lu = (a.lineup||[]).map((x,k)=>({slot:x.slot,a:x,b:(b.lineup||[])[k],d:x.exp-(((b.lineup||[])[k]||{}).exp||0)}));
+  const maxD = Math.max(8,...lu.map(r=>Math.abs(r.d)));
+  const lbl = s => s==='FLEX'?'FLEX':s;
+  const slotCount={}; lu.forEach(r=>{ slotCount[r.slot]=(slotCount[r.slot]||0)+1; r.lab = (r.slot==='RB'||r.slot==='WR')?r.slot+slotCount[r.slot]:lbl(r.slot); });
+  const rk = x => x.oppRank==null?'':`<span class="mu-rk ${x.oppRank<=8?'e':x.oppRank>=25?'h':''}">${x.ha==='@'?'@':'vs'} ${esc(x.opp||'')} #${x.oppRank}</span>`;
+  const inj = x => x.inj && x.inj!=='Out' && x.exp>0 ? `<span class="mu-inj">${esc(x.inj[0])}</span>` : '';
+  const shortNm = n => { const p=n.split(' '); return p.length>1 && !/DEF/.test(n) ? p[0][0]+'. '+p.slice(1).join(' ') : n; };
+  const pl = (x,side) => x?`<div class="mu-p ${side}"><div class="mu-pn"><span class="nf">${esc(x.name)}</span><span class="ns">${esc(x.pos==='DEF'?(x.nfl||x.name):shortNm(x.name))}</span>${inj(x)}</div><div class="mu-pm">${rk(x)}<b>${x.exp.toFixed(1)}</b></div></div>`:'<div></div>';
+  const rows = lu.map(r=>{ const w=Math.abs(r.d)/maxD*50;
+    return `<div class="mu-row"><div class="mu-sl">${r.lab}</div>${pl(r.a,'l')}
+      <div class="mu-bar"><i class="${r.d>=0?'a':'b'}" style="${r.d>=0?`right:50%;width:${w}%`:`left:50%;width:${w}%`}"></i><span class="${r.d>=0?'a':'b'}" style="${r.d>=0?`right:calc(50% + ${w}% + 5px)`:`left:calc(50% + ${w}% + 5px)`}">${r.d>=0?'+':'−'}${Math.abs(r.d).toFixed(1)}</span></div>
+      ${pl(r.b,'r')}</div>`; }).join('');
+  const last = n => { const parts=n.split(' ').filter(x=>!/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(x)); return parts[parts.length-1]||n; };
+  const sw = (side) => { const s=lu.map(r=>({lab:r.lab,d:side==='a'?r.d:-r.d,x:side==='a'?r.a:r.b})).filter(r=>r.x);
+    const st=s.filter(r=>r.d>0.5).sort((x,y)=>y.d-x.d).slice(0,3), wk_=s.filter(r=>r.d<-0.5).sort((x,y)=>x.d-y.d).slice(0,3);
+    return `<div class="mu-sw"><div><small>Strengths</small>${st.map(r=>`<span class="up">${r.lab} ${esc(last(r.x.name))} +${r.d.toFixed(1)}</span>`).join('')||'<span class="flat">—</span>'}</div>
+      <div><small>Weaknesses</small>${wk_.map(r=>`<span class="dn">${r.lab} ${esc(last(r.x.name))} −${Math.abs(r.d).toFixed(1)}</span>`).join('')||'<span class="flat">—</span>'}</div></div>`; };
+  const H = muHistory(a,b);
+  const side = (t,pr,mlv,tot,cls) => `<div class="mu-side ${cls}">${logo(faceOf(t),t.manager,96)}
+      <div class="mu-nm">${esc(t.manager)}</div><div class="mu-tm">${esc(t.teamName)}</div>
+      <div class="mu-meta">#${t.seedNow} seed · ${recStr(t)} · title ${pct(t.pChamp)}</div>
+      <div class="mu-big">${Math.round(pr*100)}%</div><div class="mu-ml">${(mlv>0?'+':'')+mlv} · proj ${tot.toFixed(1)}</div></div>`;
+  return `<div class="mu-card">
+    <div class="mu-top">${side(a,p,american(p)||0,ta,'l')}
+      <div class="mu-mid"><div class="mu-vs">VS</div><div class="mu-split"><i style="width:${(p*100).toFixed(1)}%"></i></div><small>Week ${wk} win probability</small></div>
+      ${side(b,1-p,american(1-p)||0,tb,'r')}</div>
+    <div class="mu-sws">${sw('a')}${sw('b')}</div>
+    <div class="mu-h">Week ${wk} lineups</div>
+    <div class="mu-lu">${rows}</div>
+    <div class="mu-h">Head-to-head history</div>
+    ${H.html}
+  </div>`;
+}
+const american = p => p<=0?null:p>=1?-100000:(p>=0.5?-Math.round(100*p/(1-p)):Math.round(100*(1-p)/p));
 function keyCell(t){
   const k=t.keyPlayer; if(!k) return '';
   const img = k.pos==='DEF' ? `https://sleepercdn.com/images/team_logos/nfl/${String(k.id).toLowerCase()}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${k.id}.jpg`;
@@ -209,7 +236,7 @@ function odds(){
       <th class="nq-symc">Sym</th><th class="nq-teamc">Team</th><th class="num nq-pri-h">% Odds</th><th class="num nq-pri-h">Change</th><th class="num nq-pri-h">Odds</th>
       <th class="num">Playoffs</th><th class="num">Semis</th><th class="num">Final</th><th class="num">Proj/Wk</th><th class="nq-fit">Key Player</th><th class="nq-fit">Playoff Matchups</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    ${roadToTitle(O)}
+    ${matchupHub(O)}
   </div>
   <div class="section-t">Your Bracket · Pick Every Game</div>
   <div id="nqBrk">${pickBracket()}</div>

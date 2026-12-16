@@ -432,6 +432,8 @@ OUT = {"IR", "Sus", "PUP", "NA"}        # out for the rest of the season
 SHORT = {"Out": 0.0, "Doubtful": 0.3}    # game-status tags: only applied to the next week
 # players known to be playing despite an injury tag (Sleeper id -> name, for reference)
 PLAYING = {"9221": "Jahmyr Gibbs", "9487": "Parker Washington"}
+# players known to be out for specific weeks (Sleeper id -> weeks); None = rest of season
+NOT_PLAYING = {"11584": {15}}   # Bucky Irving (ankle), Week 15
 LINEUP = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"]
 FLEX_OK = {"RB", "WR", "TE"}
 
@@ -504,6 +506,8 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     def expect(pid, w):
         p = players.get(pid, {})
         nfl = p.get("team") or (pid if p.get("position") == "DEF" else None)
+        if pid in NOT_PLAYING and (NOT_PLAYING[pid] is None or w in NOT_PLAYING[pid]):
+            return 0.0
         forced = pid in PLAYING
         if not nfl or nfl not in playing[w] or (p.get("injury_status") in OUT and not forced):
             return 0.0

@@ -744,7 +744,14 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 o = opp_of.get((nxt, nfl))
                 rows_.append({"slot": slot, "id": pid, "name": pname_(pid), "pos": pos, "nfl": nfl,
                               "opp": o, "ha": ha.get((nxt, nfl), ""), "oppRank": rank_pos.get(pos, {}).get(o),
-                              "exp": round(v, 1), "inj": None if pid in PLAYING else pl.get("injury_status")})
+                              "exp": round(v, 1), "inj": None if pid in PLAYING else pl.get("injury_status"),
+                              "ppg": round(ppg(pid)[0], 1)})
+        # RB1/RB2 and WR1/WR2: order each position's starters by points per game
+        for slot in ("RB", "WR"):
+            spots = [k for k, x in enumerate(rows_) if x["slot"] == slot]
+            ranked = sorted((rows_[k] for k in spots), key=lambda x: -x["ppg"])
+            for k, x in zip(spots, ranked):
+                rows_[k] = x
         lineups[r] = rows_
 
     out = []

@@ -162,7 +162,7 @@ function muDetail(pair,O){
   const lbl = s => s==='FLEX'?'FLEX':s;
   const slotCount={}; lu.forEach(r=>{ slotCount[r.slot]=(slotCount[r.slot]||0)+1; r.lab = (r.slot==='RB'||r.slot==='WR')?r.slot+slotCount[r.slot]:lbl(r.slot); });
   const rk = x => x.oppRank==null?'':`<span class="mu-rk ${x.oppRank<=8?'e':x.oppRank>=25?'h':''}">${x.ha==='@'?'@':'vs'} ${esc(x.opp||'')} #${x.oppRank}</span>`;
-  const inj = x => x.inj && x.inj!=='Out' && x.exp>0 ? `<span class="mu-inj">${esc(x.inj[0])}</span>` : '';
+  const inj = x => x.done ? `<span class="mu-fin">FINAL</span>` : (x.inj && x.inj!=='Out' && x.exp>0 ? `<span class="mu-inj">${esc(x.inj[0])}</span>` : '');
   const shortNm = n => { const p=n.split(' '); return p.length>1 && !/DEF/.test(n) ? p[0][0]+'. '+p.slice(1).join(' ') : n; };
   const pl = (x,side) => x?`<div class="mu-p ${side}"><div class="mu-pn"><span class="nf">${esc(x.name)}</span><span class="ns">${esc(x.pos==='DEF'?(x.nfl||x.name):shortNm(x.name))}</span>${inj(x)}</div><div class="mu-pm">${rk(x)}<b>${x.exp.toFixed(1)}</b></div></div>`:'<div></div>';
   const rows = lu.map(r=>{ const w=Math.abs(r.d)/maxD*50;
@@ -274,7 +274,9 @@ const BRK_KEY = 'asfm-bracket-v3-'+((L.liveOdds||{}).year||'');
 let BRK = (()=>{ try{ return JSON.parse(localStorage.getItem(BRK_KEY))||{}; }catch(e){ return {}; } })();
 const saveBrk = ()=>{ try{ localStorage.setItem(BRK_KEY, JSON.stringify(BRK)); }catch(e){} };
 function erf(x){ const t=1/(1+0.3275911*Math.abs(x)); const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x); return x>=0?y:-y; }
-function winP(a,b,wk){ const O=L.liveOdds; const d=(a.proj[wk]||0)-(b.proj[wk]||0); return 0.5*(1+erf(d/(O.weeklySD*Math.SQRT2*Math.SQRT2))); }
+function winP(a,b,wk){ const O=L.liveOdds; const d=(a.proj[wk]||0)-(b.proj[wk]||0);
+  const sa=(wk===O.lineupWeek&&a.sdNext!=null)?a.sdNext:O.weeklySD, sb=(wk===O.lineupWeek&&b.sdNext!=null)?b.sdNext:O.weeklySD;
+  const s=Math.sqrt(sa*sa+sb*sb); if(s<1e-6) return d>0?1:d<0?0:0.5; return 0.5*(1+erf(d/(s*Math.SQRT2))); }
 function brkSeeds(){
   const O=L.liveOdds; const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
   return by;

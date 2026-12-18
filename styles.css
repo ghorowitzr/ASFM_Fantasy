@@ -965,3 +965,4 @@ select.sel:focus{outline:1px solid var(--gold)}
 .mu-g.a{border-left-color:var(--green)}.mu-g.a b:first-of-type{color:var(--green)}
 .mu-g.b{border-left-color:var(--blue)}.mu-g.b b:last-of-type{color:var(--blue)}
 @media(max-width:700px){.mu-card{padding:14px}.mu-tabs,.mu-card{margin-left:0;margin-right:0}.mu-nm{font-size:20px}.mu-big{font-size:26px}}
+.mu-fin{font-family:var(--mono);font-size:9px;letter-spacing:.6px;color:#0b0f14;background:var(--green);border-radius:3px;padding:0 4px;margin-left:6px;vertical-align:2px}

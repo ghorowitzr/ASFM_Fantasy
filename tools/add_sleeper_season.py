@@ -543,10 +543,17 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
 
     # the coming week: use the lineups managers have actually set in Sleeper (empty slots get the best bench option)
     nxt_w = last_week + 1
-    set_starters = {}
+    set_starters, live_pts = {}, {}
     if nxt_w in all_weeks:
         for m in get(f"/league/{league_id}/matchups/{nxt_w}"):
             set_starters[m["roster_id"]] = m.get("starters") or []
+            live_pts[m["roster_id"]] = m.get("players_points") or {}
+    # NFL games of the coming week that have kicked off (their players' points are real, not projected)
+    started = {t for g in sched if g["week"] == nxt_w and g.get("status") not in (None, "pre_game")
+               for t in (g["home"], g["away"])}
+    def played(pid):
+        p = players.get(pid, {})
+        return (p.get("team") or (pid if p.get("position") == "DEF" else None)) in started
     ok = lambda pid, slot: (players.get(pid, {}).get("position") == slot or
                             (slot == "FLEX" and players.get(pid, {}).get("position") in FLEX_OK))
     def set_lineup(r, w):
@@ -562,7 +569,10 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 pid = cands[0][1] if cands else None
                 if pid:
                     bench.remove(pid)
-            rows_.append((slot, pid, expect(pid, w) if pid else 0.0))
+            if pid and played(pid):
+                rows_.append((slot, pid, float(live_pts.get(r, {}).get(pid) or 0.0)))
+            else:
+                rows_.append((slot, pid, expect(pid, w) if pid else 0.0))
         return rows_
     set_rows = {r: set_lineup(r, nxt_w) for r in rids} if nxt_w in all_weeks else {}
     for r, rows_ in set_rows.items():
@@ -577,6 +587,13 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 scores[t["userId"]].append(p)
     resid = [x - np.mean(v) for v in scores.values() for x in v]
     sd = float(np.std(resid, ddof=1)) if len(resid) > 10 else 25.0
+    # per-team spread by week; in a week already under way only the unplayed part can still swing
+    SDW = {w: np.full(T, sd) for w in all_weeks}
+    for r, rows_ in set_rows.items():
+        if rows_:
+            tot = sum(v for _, _, v in rows_) or 1.0
+            left = sum(v for _, pid, v in rows_ if not (pid and played(pid)))
+            SDW[nxt_w][idx[r]] = sd * (max(0.0, left) / tot) ** 0.5
 
     def record_through(wk):
         w_ = np.zeros(T); pf_ = np.zeros(T)
@@ -597,7 +614,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         wins = np.tile(w0, (N, 1)); pf = np.tile(pf0, (N, 1))
         reg_win = {}
         for w in range(through + 1, po_start):
-            sc = M[w] + sd * rng.standard_normal((N, T))
+            sc = M[w] + SDW[w] * rng.standard_normal((N, T))
             pf += sc
             for a, b in pairs[w]:
                 ia, ib = idx[a], idx[b]
@@ -613,12 +630,12 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         rows = np.arange(N)
         # ASFM bracket: (1v8 winner) meets (4v5 winner); (3v6 winner) meets (2v7 winner)
         bracket = [(0, 7), (3, 4), (2, 5), (1, 6)] if n_po == 8 else [(0, 3), (1, 2)]
-        sc = M[po_weeks[0]] + sd * rng.standard_normal((N, T))
+        sc = M[po_weeks[0]] + SDW[po_weeks[0]] * rng.standard_normal((N, T))
         alive = [np.where(sc[rows, seeds[:, a]] >= sc[rows, seeds[:, b]], seeds[:, a], seeds[:, b]) for a, b in bracket]
         for wk in po_weeks[1:]:
             for t in alive:
                 np.add.at(semis if len(alive) == 4 else final, t, 1)
-            sc = M[wk] + sd * rng.standard_normal((N, T))
+            sc = M[wk] + SDW[wk] * rng.standard_normal((N, T))
             alive = [np.where(sc[rows, alive[i]] >= sc[rows, alive[i + 1]], alive[i], alive[i + 1])
                      for i in range(0, len(alive), 2)]
         np.add.at(champ, alive[0], 1)
@@ -745,7 +762,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 rows_.append({"slot": slot, "id": pid, "name": pname_(pid), "pos": pos, "nfl": nfl,
                               "opp": o, "ha": ha.get((nxt, nfl), ""), "oppRank": rank_pos.get(pos, {}).get(o),
                               "exp": round(v, 1), "inj": None if pid in PLAYING else pl.get("injury_status"),
-                              "ppg": round(ppg(pid)[0], 1)})
+                              "ppg": round(ppg(pid)[0], 1), "done": bool(nxt == nxt_w and played(pid))})
         # RB1/RB2 and WR1/WR2: order each position's starters by points per game
         for slot in ("RB", "WR"):
             spots = [k for k, x in enumerate(rows_) if x["slot"] == slot]
@@ -767,7 +784,8 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                     "prevChamp": round(float(before["champ"][i]), 4) if before else None,
                     "prevPlayoffs": round(float(before["made"][i]), 4) if before else None,
                     "american": american(pc), "decimal": round(1 / pc, 2) if pc > 0 else None,
-                    "keyPlayer": key.get(r), "matchups": sos.get(r), "lineup": lineups.get(r)})
+                    "keyPlayer": key.get(r), "matchups": sos.get(r), "lineup": lineups.get(r),
+                    "sdNext": round(float(SDW[weeks_left[0]][i]), 2)})
     out.sort(key=lambda t: (-t["pChamp"], -t["pPlayoffs"], t["seedNow"]))
     games = [{"week": w, "t1": {**team[a], "teamId": str(a)}, "t2": {**team[b], "teamId": str(b)},
               "p1": round(p, 4), "p2": round(1 - p, 4), "ml1": american(p), "ml2": american(1 - p),

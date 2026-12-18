@@ -541,6 +541,34 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     T = len(rids)
     means = {w: np.array([best_lineup(rosters[r].get("players") or [], w) for r in rids]) for w in all_weeks}
 
+    # the coming week: use the lineups managers have actually set in Sleeper (empty slots get the best bench option)
+    nxt_w = last_week + 1
+    set_starters = {}
+    if nxt_w in all_weeks:
+        for m in get(f"/league/{league_id}/matchups/{nxt_w}"):
+            set_starters[m["roster_id"]] = m.get("starters") or []
+    ok = lambda pid, slot: (players.get(pid, {}).get("position") == slot or
+                            (slot == "FLEX" and players.get(pid, {}).get("position") in FLEX_OK))
+    def set_lineup(r, w):
+        st = set_starters.get(r) or []
+        if not any(p and p != "0" for p in st):
+            return None
+        bench = [p for p in (rosters[r].get("players") or []) if p not in st]
+        rows_ = []
+        for k, slot in enumerate(LINEUP):
+            pid = st[k] if k < len(st) else "0"
+            if not pid or pid == "0":
+                cands = sorted(((expect(p, w), p) for p in bench if ok(p, slot)), reverse=True)
+                pid = cands[0][1] if cands else None
+                if pid:
+                    bench.remove(pid)
+            rows_.append((slot, pid, expect(pid, w) if pid else 0.0))
+        return rows_
+    set_rows = {r: set_lineup(r, nxt_w) for r in rids} if nxt_w in all_weeks else {}
+    for r, rows_ in set_rows.items():
+        if rows_:
+            means[nxt_w][idx[r]] = sum(v for _, _, v in rows_)
+
     # weekly spread: how far teams' actual scores wander from their own season average
     scores = defaultdict(list)
     for gs in weeks.values():
@@ -695,20 +723,28 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     nxt = weeks_left[0]
     lineups = {}
     for r in rids:
-        pool = sorted(((expect(p, nxt), players.get(p, {}).get("position"), p) for p in (rosters[r].get("players") or [])), reverse=True)
-        used, rows_ = set(), []
-        for slot in LINEUP:
-            for v, pos, pid in pool:
-                if pid in used or not (pos == slot or (slot == "FLEX" and pos in FLEX_OK)):
-                    continue
-                used.add(pid)
+        if set_rows.get(r) and nxt == nxt_w:
+            chosen = set_rows[r]
+        else:
+            pool = sorted(((expect(p, nxt), players.get(p, {}).get("position"), p) for p in (rosters[r].get("players") or [])), reverse=True)
+            used, chosen = set(), []
+            for slot in LINEUP:
+                for v, pos, pid in pool:
+                    if pid in used or not ok(pid, slot):
+                        continue
+                    used.add(pid); chosen.append((slot, pid, v)); break
+        rows_ = []
+        for slot, pid, v in chosen:
+            if not pid:
+                continue
+            if True:
+                pos = players.get(pid, {}).get("position")
                 pl = players.get(pid, {})
                 nfl = pl.get("team") or (pid if pos == "DEF" else None)
                 o = opp_of.get((nxt, nfl))
                 rows_.append({"slot": slot, "id": pid, "name": pname_(pid), "pos": pos, "nfl": nfl,
                               "opp": o, "ha": ha.get((nxt, nfl), ""), "oppRank": rank_pos.get(pos, {}).get(o),
                               "exp": round(v, 1), "inj": None if pid in PLAYING else pl.get("injury_status")})
-                break
         lineups[r] = rows_
 
     out = []

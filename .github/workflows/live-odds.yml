@@ -1,0 +1,37 @@
+name: Refresh live odds
+
+on:
+  schedule:
+    # every 20 minutes while NFL games are on (times are UTC; Pacific = UTC-8)
+    - cron: "*/20 17-23 * * 0,6"      # Saturday and Sunday daytime games
+    - cron: "*/20 0-6 * * 0,1,2,5"    # Saturday/Sunday/Monday/Thursday night games
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-odds
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: Rebuild 2026 data and odds from Sleeper
+        run: python3 tools/add_sleeper_season.py
+      - name: Commit if anything changed
+        run: |
+          git config user.name "Gabriel"
+          git config user.email "ghorowitzr@berkeley.edu"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "Auto-refresh live odds"
+          git pull --rebase -X ours origin master || true
+          git push origin HEAD:master

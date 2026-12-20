@@ -162,7 +162,7 @@ function muDetail(pair,O){
   const lbl = s => s==='FLEX'?'FLEX':s;
   const slotCount={}; lu.forEach(r=>{ slotCount[r.slot]=(slotCount[r.slot]||0)+1; r.lab = (r.slot==='RB'||r.slot==='WR')?r.slot+slotCount[r.slot]:lbl(r.slot); });
   const rk = x => x.oppRank==null?'':`<span class="mu-rk ${x.oppRank<=8?'e':x.oppRank>=25?'h':''}">${x.ha==='@'?'@':'vs'} ${esc(x.opp||'')} #${x.oppRank}</span>`;
-  const inj = x => x.done ? `<span class="mu-fin">FINAL</span>` : (x.inj && x.inj!=='Out' && x.exp>0 ? `<span class="mu-inj">${esc(x.inj[0])}</span>` : '');
+  const inj = x => x.done ? `<span class="mu-fin">FINAL</span>` : x.live ? `<span class="mu-fin live">LIVE ${(+x.act||0).toFixed(1)}</span>` : (x.inj && x.inj!=='Out' && x.exp>0 ? `<span class="mu-inj">${esc(x.inj[0])}</span>` : '');
   const shortNm = n => { const p=n.split(' '); return p.length>1 && !/DEF/.test(n) ? p[0][0]+'. '+p.slice(1).join(' ') : n; };
   const pl = (x,side) => x?`<div class="mu-p ${side}"><div class="mu-pn"><span class="nf">${esc(x.name)}</span><span class="ns">${esc(x.pos==='DEF'?(x.nfl||x.name):shortNm(x.name))}</span>${inj(x)}</div><div class="mu-pm">${rk(x)}<b>${x.exp.toFixed(1)}</b></div></div>`:'<div></div>';
   const rows = lu.map(r=>{ const w=Math.abs(r.d)/maxD*50;
@@ -238,7 +238,7 @@ function odds(){
   const tile = (lbl,big,small,cls='',t=null) => `<div class="nq-tile ${cls}">${t?`<div class="nq-tpic">${logo(t.logo,t.teamName,52)}</div>`:''}<div class="nq-tx"><div class="nq-tl">${lbl}</div><div class="nq-tb">${big}</div><div class="nq-ts">${small}</div></div></div>`;
   return `<div class="nq">
     <div class="nq-status"><span class="nq-live"><i></i>LIVE</span><span>ASFM-${String(O.year).slice(2)} · CHAMPIONSHIP EXCHANGE</span>
-      <span class="nq-sp"></span><span>${O.sims.toLocaleString()} SIMS · σ ${O.weeklySD} PTS · THRU WK ${O.throughWeek}</span><span class="nq-clock" id="nqClock"></span></div>
+      <span class="nq-sp"></span><span>${O.sims.toLocaleString()} SIMS · σ ${O.weeklySD} PTS · THRU WK ${O.throughWeek}</span><span class="nq-upd">${LIVE.on&&LIVE.at?'SCORES '+LIVE.at.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):''}</span><span class="nq-clock" id="nqClock"></span></div>
     <div class="nq-tape"><div class="nq-tape-in">${tape}${tape}</div></div>
     <h1 class="nq-h"><span>Live Winner Odds</span></h1>
     <p class="nq-sub">Every team's chance to win the ${O.year} championship, from ${O.sims.toLocaleString()} simulations of ${reg.length?`Week ${reg.join(', ')} and `:''}the ${O.playoffTeams}-team playoffs (Weeks ${po[0]}–${po[po.length-1]})</p>
@@ -348,14 +348,92 @@ window.autoBrk = ()=>{
 };
 
 /* odds page: count-up numbers, live clock, periodic quote flashes */
+/* ---- truly live odds: refresh scores from Sleeper (and game clocks from ESPN) in the browser ---- */
+const LIVE = { timer:null, busy:false, at:null, on:false };
+const ESPN_TO_SLEEPER = { WSH:'WAS' };
+function gaussian(){ let u=0,v=0; while(!u) u=Math.random(); while(!v) v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+async function liveFetch(){
+  const O=L.liveOdds, w=O.lineupWeek;
+  const [mu, sched] = await Promise.all([
+    fetch(`https://api.sleeper.app/v1/league/${O.leagueId}/matchups/${w}`,{cache:'no-store'}).then(r=>r.json()),
+    fetch(`https://api.sleeper.app/schedule/nfl/regular/${O.year}`,{cache:'no-store'}).then(r=>r.json()).catch(()=>[])
+  ]);
+  const status={}, frac={};
+  (sched||[]).filter(g=>g.week===w).forEach(g=>{ status[g.home]=status[g.away]=g.status; });
+  try{
+    const e = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${w}&dates=${O.year}&_=${Date.now()}`).then(r=>r.json());
+    (e.events||[]).forEach(ev=>{ const c=ev.competitions[0], st=c.status||{}, ty=(st.type||{}).state;
+      let f = ty==='post'?1 : ty==='in' ? (()=>{ const p=st.period||1, [m,s]=(st.displayClock||'15:00').split(':').map(Number);
+        if((st.type||{}).name==='STATUS_HALFTIME') return 0.5; return Math.min(0.98,Math.max(0.02,((Math.min(p,4)-1)*15 + (15-(m+(s||0)/60)))/60)); })() : 0;
+      c.competitors.forEach(t=>{ const ab=ESPN_TO_SLEEPER[t.team.abbreviation]||t.team.abbreviation;
+        frac[ab]=f; status[ab] = ty==='post'?'complete':ty==='in'?'in_game':(status[ab]||'pre_game'); }); });
+  }catch(e){}
+  return { pts:Object.fromEntries((mu||[]).map(m=>[String(m.roster_id), m.players_points||{}])), status, frac };
+}
+/* share of a game already played: ESPN's clock when available, else time since kickoff (games run about 3h10m) */
+function gameFrac(team,feed){
+  if(feed.frac[team]!=null) return feed.frac[team];
+  const k=(L.liveOdds.kickoffs||{})[team]; if(!k) return 0.5;
+  return Math.min(0.97,Math.max(0.03,(Date.now()-Date.parse(k))/(190*60000)));
+}
+function liveRecalc(feed){
+  const O=L.liveOdds, w=O.lineupWeek, po=O.weeksLeft.filter(x=>x>=O.playoffWeekStart);
+  O.teams.forEach(t=>{
+    const pp=feed.pts[t.teamId]||{}; let mean=0, rem=0, pre=0;
+    (t.lineup||[]).forEach(x=>{
+      const base = x.pre!=null ? x.pre : x.exp, st = feed.status[x.nfl]||'pre_game', act=+(pp[x.id]||0);
+      let v, r;
+      if(st==='complete'){ v=act; r=0; }
+      else if(st==='in_game'){ r=base*(1-gameFrac(x.nfl,feed)); v=act+r; }
+      else { v=base; r=base; }
+      x.exp=+v.toFixed(1); x.done=st==='complete'; x.live=st==='in_game'; x.act=act;
+      mean+=v; rem+=r; pre+=base;
+    });
+    if(t.lineup && t.lineup.length){ t.proj[w]=+mean.toFixed(1); t.sdNext=O.weeklySD*Math.sqrt(Math.max(0,rem)/Math.max(1,pre)); }
+  });
+  // re-simulate the bracket: this week live, later weeks from projections
+  const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
+  const pairs=[[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[by[a],by[b]]);
+  if(pairs.some(p=>!p[0]||!p[1])||po.length<3) return;
+  const N=20000, c={}; O.teams.forEach(t=>c[t.teamId]={s:0,f:0,w:0});
+  const sc=(t,wk)=> t.proj[wk] + ((wk===w&&t.sdNext!=null)?t.sdNext:O.weeklySD)*gaussian();
+  for(let n=0;n<N;n++){
+    const q=pairs.map(([a,b])=> sc(a,po[0])>=sc(b,po[0])?a:b);
+    q.forEach(t=>c[t.teamId].s++);
+    const s=[ sc(q[0],po[1])>=sc(q[1],po[1])?q[0]:q[1], sc(q[2],po[1])>=sc(q[3],po[1])?q[2]:q[3] ];
+    s.forEach(t=>c[t.teamId].f++);
+    c[(sc(s[0],po[2])>=sc(s[1],po[2])?s[0]:s[1]).teamId].w++;
+  }
+  O.teams.forEach(t=>{ if(t.seedNow>O.playoffTeams) return; const k=c[t.teamId];
+    t.pSemis=k.s/N; t.pFinal=k.f/N; t.pChamp=k.w/N; t.american=american(t.pChamp); t.decimal=t.pChamp>0?+(1/t.pChamp).toFixed(2):null; });
+  O.teams.sort((a,b)=>b.pChamp-a.pChamp||b.pPlayoffs-a.pPlayoffs||a.seedNow-b.seedNow);
+}
+async function liveTick(){
+  if(!L.liveOdds || LIVE.busy || !(location.hash||'').startsWith('#/odds')) return;
+  LIVE.busy=true;
+  try{
+    const feed=await liveFetch(); liveRecalc(feed); LIVE.at=new Date(); LIVE.on=true;
+    document.body.classList.add('nq-quiet');
+    render({keepScroll:true});
+  }catch(e){ console.warn('live odds update failed', e); }
+  finally{ LIVE.busy=false; }
+}
+function startLive(){
+  if(!L.liveOdds || !L.liveOdds.leagueId) return;
+  if(!LIVE.timer){ LIVE.timer=setInterval(liveTick, 60000); setTimeout(liveTick, 1500); }
+}
+window.addEventListener('hashchange', ()=>{ if(!(location.hash||'').startsWith('#/odds')) document.body.classList.remove('nq-quiet'); });
+
 function initOdds(){
   clearInterval(window.__nqClock); clearInterval(window.__nqFlash);
   const root=document.querySelector('.nq'); if(!root) return;
+  startLive();
   const clk=document.getElementById('nqClock');
   const tick=()=>{ if(clk) clk.textContent=new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}); };
   tick(); window.__nqClock=setInterval(tick,1000);
-  const t0=performance.now(), dur=1300;
+  const t0=performance.now(), dur=document.body.classList.contains('nq-quiet')?0:1300;
   root.querySelectorAll('.nq-num').forEach((el,k)=>{
+    if(!dur){ el.textContent=(+el.dataset.num).toFixed(+el.dataset.dec)+(el.dataset.suf||''); return; }
     const v=+el.dataset.num, d=+el.dataset.dec, suf=el.dataset.suf||'', delay=Math.min(900,k*12);
     const step=now=>{ const x=Math.min(1,Math.max(0,(now-t0-delay)/dur)), e=1-Math.pow(1-x,3);
       el.textContent=(v*e).toFixed(d)+suf; if(x<1) requestAnimationFrame(step); };

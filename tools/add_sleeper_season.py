@@ -762,7 +762,8 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 rows_.append({"slot": slot, "id": pid, "name": pname_(pid), "pos": pos, "nfl": nfl,
                               "opp": o, "ha": ha.get((nxt, nfl), ""), "oppRank": rank_pos.get(pos, {}).get(o),
                               "exp": round(v, 1), "inj": None if pid in PLAYING else pl.get("injury_status"),
-                              "ppg": round(ppg(pid)[0], 1), "done": bool(nxt == nxt_w and played(pid))})
+                              "ppg": round(ppg(pid)[0], 1), "done": bool(nxt == nxt_w and played(pid)),
+                              "pre": round(expect(pid, nxt), 2)})
         # RB1/RB2 and WR1/WR2: order each position's starters by points per game
         for slot in ("RB", "WR"):
             spots = [k for k, x in enumerate(rows_) if x["slot"] == slot]
@@ -792,10 +793,22 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
               "proj1": round(float(means[w][idx[a]]), 1), "proj2": round(float(means[w][idx[b]]), 1)}
              for (w, a, b), p in sorted(now_["reg_win"].items())]
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # kickoff times for the coming week (lets the page estimate how much of a live game is left)
+    kickoffs = {}
+    try:
+        url = (f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
+               f"?seasontype=2&week={weeks_left[0]}&dates={Y}")
+        with urllib.request.urlopen(url, timeout=60) as resp:
+            for ev in json.load(resp).get("events", []):
+                for c in ev["competitions"][0]["competitors"]:
+                    ab = c["team"]["abbreviation"]
+                    kickoffs[{"WSH": "WAS"}.get(ab, ab)] = ev["date"]
+    except Exception as ex:
+        print("  kickoff times unavailable:", ex)
     print(f"Live odds: {SIMS:,} sims, weekly SD {sd:.1f}. Favorite: {out[0]['manager']} {out[0]['pChamp']:.1%}")
-    return {"year": Y, "generated": stamp, "sims": SIMS, "throughWeek": last_week, "weeklySD": round(sd, 1),
+    return {"year": Y, "leagueId": league_id, "generated": stamp, "sims": SIMS, "throughWeek": last_week, "weeklySD": round(sd, 1),
             "weeksLeft": weeks_left, "playoffWeekStart": po_start, "playoffTeams": n_po, "lineupWeek": weeks_left[0],
-            "teams": out, "games": games}
+            "teams": out, "games": games, "kickoffs": kickoffs}
 
 
 if __name__ == "__main__":

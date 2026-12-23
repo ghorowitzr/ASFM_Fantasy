@@ -128,9 +128,9 @@ function odyssey(O){
   const side=([t,p])=>`<div class="ody-s ${p===top?'doom':''}">${logo(faceOf(t),t.manager,64)}
       <div class="ody-n"><b>${esc(t.manager)}</b><small>${esc(t.teamName)}</small></div>
       <div class="ody-p">${(p*100).toFixed(1)}%<small>${ml(american(p),p)}</small></div></div>`;
-  return `<div class="ody"><div class="ody-h"><span class="ody-art">⛵🌊🏛️</span><div><div class="ody-t">The Odyssey Odds</div>
-      <p class="ody-d">The consolation punishment for this year is titled The Odyssey, for they will partake in a long and arduous journey through the hazardous environment of San Pedro, where they will engage with the most treacherous of foes, belligerent of comrades, and relentless of quests. ${fw&&fw!==w?`The losers of this week's two games meet in Week ${fw}, and the loser of that one sets sail.`:'The loser of this game sets sail.'}</p></div></div>
-    <div class="ody-row ${odds.length>2?'four':''}">${odds.length>2?odds.map(side).join(''):side(odds[0])+'<div class="ody-vs">VS</div>'+side(odds[1])}</div></div>`;
+  return `<div class="ody"><div class="ody-scroll"><div class="ody-h"><div class="ody-art">⛵</div><div class="ody-t">The Odyssey Odds</div><div class="ody-key"></div>
+      <p class="ody-d">The consolation punishment for this year is titled The Odyssey, for they will partake in a long and arduous journey through the hazardous environment of San Pedro, where they will engage with the most treacherous of foes, belligerent of comrades, and relentless of quests. ${fw&&fw!==w?`The losers of this week's two games meet in Week ${fw}, and the loser of that one sets sail.`:'The loser of this game sets sail.'}</p><div class="ody-key"></div></div>
+    <div class="ody-row ${odds.length>2?'four':''}">${odds.length>2?odds.map(side).join(''):side(odds[0])+'<div class="ody-vs">VS</div>'+side(odds[1])}</div></div></div>`;
 }
 function pooHub(O){
   const pairs = conPairs(O); if(!pairs.length) return '';

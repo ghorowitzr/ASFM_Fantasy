@@ -972,3 +972,27 @@ body.nq-quiet .nq *:not(.nq-tape-in),body.nq-quiet .mu-card,body.nq-quiet .wc *{
 body.nq-quiet .nq-spark polyline{stroke-dashoffset:0}
 .nq-upd{color:var(--nq-g);font-weight:700}
 .mu-fin.live{background:var(--gold)}
+
+/* POO-POO section */
+.poo-t{font-size:15px;color:#c8894a}
+.poo-t::before{background:#8b5a2b}
+.poo-e{display:inline-block;font-size:24px;animation:poo-buzz .18s linear infinite}
+.poo-e.t{animation-duration:.22s;animation-direction:reverse}
+@keyframes poo-buzz{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(1.5px,-1px) rotate(4deg)}50%{transform:translate(-1px,1px) rotate(-3deg)}75%{transform:translate(1px,1.5px) rotate(3deg)}100%{transform:translate(0,0) rotate(0)}}
+.poo-tabs{grid-template-columns:repeat(2,1fr)}
+@media (prefers-reduced-motion:reduce){.poo-e{animation:none}}
+
+/* The Odyssey */
+.ody{background:linear-gradient(135deg,#0c2340,#123a5e 55%,#0a1b30);border:1px solid #c9a24a;border-radius:14px;padding:18px 20px;margin:0 0 16px;color:#f3e6c4}
+.ody-h{display:flex;gap:16px;align-items:center;margin-bottom:14px}
+.ody-art{font-size:34px;white-space:nowrap}
+.ody-t{font-family:"Anton",var(--display,sans-serif);font-size:30px;letter-spacing:2px;text-transform:uppercase;color:#e9c46a}
+.ody-d{margin:4px 0 0;font-size:14px;line-height:1.45;color:#dfd3b3;max-width:760px}
+.ody-row{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.ody-vs{font-family:var(--mono);color:#c9a24a;font-weight:700}
+.ody-s{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.25);border:1px solid rgba(233,196,106,.25);border-radius:12px;padding:12px}
+.ody-s.doom{border-color:#e9c46a;box-shadow:0 0 18px rgba(233,196,106,.25)}
+.ody-n{flex:1;display:flex;flex-direction:column}.ody-n small{opacity:.7}
+.ody-p{font-family:"Anton",sans-serif;font-size:32px;color:#fff;text-align:right;line-height:1}
+.ody-p small{display:block;font-family:var(--mono);font-size:11px;color:#c9a24a;margin-top:4px}
+@media(max-width:700px){.ody-row{grid-template-columns:1fr}.ody-vs{text-align:center}.ody-t{font-size:24px}}

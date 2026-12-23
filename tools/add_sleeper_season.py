@@ -809,6 +809,17 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
               "p1": round(p, 4), "p2": round(1 - p, 4), "ml1": american(p), "ml2": american(1 - p),
               "proj1": round(float(means[w][idx[a]]), 1), "proj2": round(float(means[w][idx[b]]), 1)}
              for (w, a, b), p in sorted(now_["reg_win"].items())]
+    # consolation (toilet bowl) games still to be played this round
+    consolation = []
+    try:
+        lb = get(f"/league/{league_id}/losers_bracket") or []
+        open_ = [m for m in lb if not m.get("w") and m.get("t1") and m.get("t2")]
+        if open_:
+            r0 = min(m["r"] for m in open_)
+            consolation = [{"t1": str(m["t1"]), "t2": str(m["t2"]), "p": m.get("p"), "week": po_start + r0 - 1}
+                           for m in sorted(open_, key=lambda m: (m.get("p") or 0, m["m"])) if m["r"] == r0]
+    except Exception as ex:
+        print("  consolation bracket unavailable:", ex)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     # kickoff times for the coming week (lets the page estimate how much of a live game is left)
     kickoffs = {}
@@ -827,7 +838,8 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             "weeksLeft": weeks_left, "playoffWeekStart": po_start, "playoffTeams": n_po, "lineupWeek": weeks_left[0],
             "teams": out, "games": games, "kickoffs": kickoffs,
             "playoffResults": {str(w): [str(r) for r in v] for w, v in po_won.items()},
-            "playoffScores": {str(w): v for w, v in po_pts.items()}}
+            "playoffScores": {str(w): v for w, v in po_pts.items()},
+            "consolation": consolation}
 
 
 if __name__ == "__main__":

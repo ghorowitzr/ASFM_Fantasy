@@ -94,7 +94,7 @@ const chgOf = t => t.prevChamp==null ? 0 : (t.pChamp - t.prevChamp)*100;     // 
 const arrow = c => c>0.05?'▲':(c<-0.05?'▼':'■');
 const dirCls = c => c>0.05?'up':(c<-0.05?'dn':'flat');
 /* In-depth matchups: pick a quarterfinal, see history, lineups and odds */
-let MU_SEL = 0;
+let MU_SEL = 0, MU_SEL_C = 0;
 const faceOf = t => { const e = LB.find(x=>x.userId===t.userId); return (e && e.photo) || t.logo; };
 function muPairs(O){
   const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
@@ -104,6 +104,32 @@ function muPairs(O){
   for(let k=0;k<3&&p.length;k++){ const r=R[O.playoffWeekStart+k]; if(!r) break;
     const w=p.map(([a,b])=>r.includes(a.teamId)?a:b); p=[]; for(let i=0;i+1<w.length;i+=2) p.push([w[i],w[i+1]]); }
   return p;
+}
+const conPairs = O => (O.consolation||[]).filter(g=>g.week===O.lineupWeek)
+  .map(g=>[O.teams.find(t=>t.teamId===g.t1),O.teams.find(t=>t.teamId===g.t2)]).filter(p=>p[0]&&p[1]);
+function odyssey(O){
+  // the Toilet Bowl final: in Sleeper's losers bracket the lower score advances, so the loser of this game goes
+  const g=(O.consolation||[]).find(x=>x.p===1&&x.week===O.lineupWeek); if(!g) return '';
+  const a=O.teams.find(t=>t.teamId===g.t1), b=O.teams.find(t=>t.teamId===g.t2); if(!a||!b) return '';
+  const pa=1-winP(a,b,O.lineupWeek), side=(t,p)=>`<div class="ody-s ${p>=0.5?'doom':''}">${logo(faceOf(t),t.manager,64)}
+      <div class="ody-n"><b>${esc(t.manager)}</b><small>${esc(t.teamName)}</small></div>
+      <div class="ody-p">${(p*100).toFixed(1)}%<small>${ml(american(p),p)}</small></div></div>`;
+  return `<div class="ody"><div class="ody-h"><span class="ody-art">⛵🌊🏛️</span><div><div class="ody-t">The Odyssey Odds</div>
+      <p class="ody-d">The consolation punishment for this year is titled The Odyssey, for they will partake in a long and arduous journey through the hazardous environment of San Pedro in January. The loser of ${esc(a.manager)} vs ${esc(b.manager)} sets sail.</p></div></div>
+    <div class="ody-row">${side(a,pa)}<div class="ody-vs">VS</div>${side(b,1-pa)}</div></div>`;
+}
+function pooHub(O){
+  const pairs = conPairs(O); if(!pairs.length) return '';
+  const wk = O.lineupWeek;
+  const tabs = pairs.map(([a,b],i)=>{ const p=winP(a,b,wk);
+    return `<button class="mu-tab ${i===MU_SEL_C?'on':''}" onclick="pickMu(${i},1)">
+      <span class="mu-faces">${logo(faceOf(a),a.manager,44)}${logo(faceOf(b),b.manager,44)}</span>
+      <span class="mu-tn"><b>${esc(a.manager)}</b> <i>vs</i> <b>${esc(b.manager)}</b></span>
+      <span class="mu-tp">#${a.seedNow} ${Math.round(p*100)}% · ${Math.round((1-p)*100)}% #${b.seedNow}</span></button>`; }).join('');
+  return `<div class="section-t poo-t"><span class="poo-e">💩</span>POO-POO SECTION<span class="poo-e t">🚽</span> · Week ${wk}</div>
+    ${odyssey(O)}
+    <div class="mu-tabs poo-tabs">${tabs}</div>
+    <div id="muDetailC">${muDetail(pairs[Math.min(MU_SEL_C,pairs.length-1)],O)}</div>`;
 }
 function matchupHub(O){
   const pairs = muPairs(O); if(!pairs.length) return '';
@@ -118,9 +144,10 @@ function matchupHub(O){
     <div class="mu-tabs">${tabs}</div>
     <div id="muDetail">${muDetail(pairs[Math.min(MU_SEL,pairs.length-1)],O)}</div>`;
 }
-window.pickMu = i => { MU_SEL=i; const O=L.liveOdds; const pairs=muPairs(O);
-  document.querySelectorAll('.mu-tab').forEach((el,k)=>el.classList.toggle('on',k===i));
-  const d=document.getElementById('muDetail'); if(d){ d.innerHTML=muDetail(pairs[i],O); d.classList.remove('mu-in'); void d.offsetWidth; d.classList.add('mu-in'); } };
+window.pickMu = (i,con) => { const O=L.liveOdds; const pairs=con?conPairs(O):muPairs(O);
+  if(con) MU_SEL_C=i; else MU_SEL=i;
+  document.querySelectorAll(con?'.poo-tabs .mu-tab':'.mu-tabs:not(.poo-tabs) .mu-tab').forEach((el,k)=>el.classList.toggle('on',k===i));
+  const d=document.getElementById(con?'muDetailC':'muDetail'); if(d){ d.innerHTML=muDetail(pairs[i],O); d.classList.remove('mu-in'); void d.offsetWidth; d.classList.add('mu-in'); } };
 function muHistory(a,b){
   const h = L.h2h[a.userId+'|'+b.userId] || {games:[]};
   const g = h.games.slice().sort((x,y)=>x.year-y.year||x.week-y.week);
@@ -183,7 +210,7 @@ function muDetail(pair,O){
   const H = muHistory(a,b);
   const side = (t,pr,mlv,tot,cls) => `<div class="mu-side ${cls}">${logo(faceOf(t),t.manager,96)}
       <div class="mu-nm">${esc(t.manager)}</div><div class="mu-tm">${esc(t.teamName)}</div>
-      <div class="mu-meta">#${t.seedNow} seed · ${recStr(t)} · title ${pct(t.pChamp)}</div>
+      <div class="mu-meta">#${t.seedNow} seed · ${recStr(t)}${t.pChamp>0?` · title ${pct(t.pChamp)}`:''}</div>
       <div class="mu-big">${Math.round(pr*100)}%</div><div class="mu-ml">${(mlv>0?'+':'')+mlv} · proj ${tot.toFixed(1)}</div></div>`;
   return `<div class="mu-card">
     <div class="mu-top">${side(a,p,american(p)||0,ta,'l')}
@@ -260,6 +287,7 @@ function odds(){
       <tbody>${rows}</tbody></table></div>
   </div>
   ${matchupHub(O)}
+  ${pooHub(O)}
   <div class="section-t">Your Bracket · Pick Every Game</div>
   <div id="nqBrk">${pickBracket()}</div>
   <div class="nq" style="margin-top:34px;padding-top:2px">

@@ -115,7 +115,7 @@ function odyssey(O){
       <div class="ody-n"><b>${esc(t.manager)}</b><small>${esc(t.teamName)}</small></div>
       <div class="ody-p">${(p*100).toFixed(1)}%<small>${ml(american(p),p)}</small></div></div>`;
   return `<div class="ody"><div class="ody-h"><span class="ody-art">⛵🌊🏛️</span><div><div class="ody-t">The Odyssey Odds</div>
-      <p class="ody-d">The consolation punishment for this year is titled The Odyssey, for they will partake in a long and arduous journey through the hazardous environment of San Pedro in January. The loser of ${esc(a.manager)} vs ${esc(b.manager)} sets sail.</p></div></div>
+      <p class="ody-d">The consolation punishment for this year is titled The Odyssey, for they will partake in a long and arduous journey through the hazardous environment of San Pedro, where they will engage with the most treacherous of foes, belligerent of comrades, and relentless of quests. The loser of ${esc(a.manager)} vs ${esc(b.manager)} sets sail.</p></div></div>
     <div class="ody-row">${side(a,pa)}<div class="ody-vs">VS</div>${side(b,1-pa)}</div></div>`;
 }
 function pooHub(O){

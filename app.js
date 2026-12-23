@@ -98,7 +98,12 @@ let MU_SEL = 0;
 const faceOf = t => { const e = LB.find(x=>x.userId===t.userId); return (e && e.photo) || t.logo; };
 function muPairs(O){
   const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
-  return [[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[by[a],by[b]]).filter(p=>p[0]&&p[1]);
+  let p=[[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[by[a],by[b]]).filter(p=>p[0]&&p[1]);
+  // move past rounds already played: the games still to come are between the real winners
+  const R=O.playoffResults||{};
+  for(let k=0;k<3&&p.length;k++){ const r=R[O.playoffWeekStart+k]; if(!r) break;
+    const w=p.map(([a,b])=>r.includes(a.teamId)?a:b); p=[]; for(let i=0;i+1<w.length;i+=2) p.push([w[i],w[i+1]]); }
+  return p;
 }
 function matchupHub(O){
   const pairs = muPairs(O); if(!pairs.length) return '';
@@ -108,7 +113,8 @@ function matchupHub(O){
       <span class="mu-faces">${logo(faceOf(a),a.manager,44)}${logo(faceOf(b),b.manager,44)}</span>
       <span class="mu-tn"><b>${esc(a.manager)}</b> <i>vs</i> <b>${esc(b.manager)}</b></span>
       <span class="mu-tp">#${a.seedNow} ${Math.round(p*100)}% · ${Math.round((1-p)*100)}% #${b.seedNow}</span></button>`; }).join('');
-  return `<div class="section-t">In-Depth Matchups · Week ${wk}</div>
+  const rnd = ['Quarterfinals','Semifinals','The Final'][wk-O.playoffWeekStart];
+  return `<div class="section-t">In-Depth Matchups · ${rnd?rnd+' · ':''}Week ${wk}</div>
     <div class="mu-tabs">${tabs}</div>
     <div id="muDetail">${muDetail(pairs[Math.min(MU_SEL,pairs.length-1)],O)}</div>`;
 }
@@ -281,24 +287,32 @@ function brkSeeds(){
   const O=L.liveOdds; const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
   return by;
 }
+const poWeeks = O => [0,1,2].map(k=>O.playoffWeekStart+k);
 function pickBracket(){
-  const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
+  const O=L.liveOdds, S=brkSeeds(), po=poWeeks(O), R=O.playoffResults||{}, PS=O.playoffScores||{};
+  // games already played are locked to the real winner
+  const lock=(key,pair,wk)=>{ const r=R[wk]; if(r&&pair[0]&&pair[1]){ const w=pair.find(t=>r.includes(t.teamId)); if(w) BRK[key]=w.teamId; } };
   if(O.playoffTeams!==8 || Object.keys(S).length<8) return '<p class="sub">Bracket unavailable for this format.</p>';
   const T = id => O.teams.find(t=>t.teamId===id);
   const qf = [[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[S[a],S[b]]);
+  qf.forEach((g,i)=>lock('q'+i,g,po[0]));
   const qfW = qf.map((g,i)=>BRK['q'+i] && g.some(t=>t.teamId===BRK['q'+i]) ? T(BRK['q'+i]) : null);
   const sf = [[qfW[0],qfW[1]],[qfW[2],qfW[3]]];
+  sf.forEach((g,i)=>lock('s'+i,g,po[1]));
   const sfW = sf.map((g,i)=>BRK['s'+i] && g.some(t=>t&&t.teamId===BRK['s'+i]) ? T(BRK['s'+i]) : null);
   const fin = [sfW[0],sfW[1]];
+  lock('f',fin,po[2]);
   const champ = BRK.f && fin.some(t=>t&&t.teamId===BRK.f) ? T(BRK.f) : null;
   const slot = (t,opp,key,picked,wk) => {
     if(!t) return `<div class="wc-slot empty"><span class="wc-tbd">TBD</span></div>`;
-    const p = opp ? winP(t,opp,wk) : null, won = picked && picked.teamId===t.teamId, lost = picked && !won;
-    return `<div class="wc-slot ${won?'won':''} ${lost?'lost':''} ${opp?'clickable':''}" ${opp?`onclick="pickBrk('${key}','${t.teamId}')"`:''} title="${esc(t.teamName)}${p==null?'':` · ${Math.round(p*100)}% to win`}">
+    const fin_ = R[wk] && opp, sc_ = fin_ ? (PS[wk]||{})[t.teamId] : null;
+    const p = opp && !fin_ ? winP(t,opp,wk) : null, won = picked && picked.teamId===t.teamId, lost = picked && !won;
+    const click = opp && !fin_;
+    return `<div class="wc-slot ${won?'won':''} ${lost?'lost':''} ${click?'clickable':''} ${fin_?'final':''}" ${click?`onclick="pickBrk('${key}','${t.teamId}')"`:''} title="${esc(t.teamName)}${p==null?'':` · ${Math.round(p*100)}% to win`}">
       <span class="wc-seed">${t.seedNow}</span>
       <span class="wc-logo">${logo(t.logo,t.teamName,36)}</span>
       <span class="wc-nm"><b>${esc(t.manager)}</b><small>${esc(t.teamName)}</small></span>
-      <span class="wc-pr">${p==null?'':Math.round(p*100)+'%'}</span></div>`;
+      <span class="wc-pr">${sc_!=null?(+sc_).toFixed(1):p==null?'':Math.round(p*100)+'%'}</span></div>`;
   };
   const game = (pair,key,picked,wk,cls='') => `<div class="wc-game ${cls}">${slot(pair[0],pair[1],key,picked,wk)}${slot(pair[1],pair[0],key,picked,wk)}</div>`;
   const lbl = (big,sub,cls='') => `<div class="wc-rl ${cls}"><span>${big}</span><small>${sub}</small></div>`;
@@ -339,8 +353,8 @@ window.pickBrk = (key,id)=>{
 };
 window.resetBrk = ()=>{ BRK={}; redrawBrk(); };
 window.autoBrk = ()=>{
-  const O=L.liveOdds, S=brkSeeds(), po=O.weeksLeft.filter(w=>w>=O.playoffWeekStart);
-  const fav=(a,b,wk)=> winP(a,b,wk)>=0.5?a:b;
+  const O=L.liveOdds, S=brkSeeds(), po=poWeeks(O), R=O.playoffResults||{};
+  const fav=(a,b,wk)=> R[wk] ? (R[wk].includes(a.teamId)?a:b) : (winP(a,b,wk)>=0.5?a:b);
   const q=[[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>fav(S[a],S[b],po[0]));
   q.forEach((t,i)=>BRK['q'+i]=t.teamId);
   const s=[fav(q[0],q[1],po[1]),fav(q[2],q[3],po[1])]; s.forEach((t,i)=>BRK['s'+i]=t.teamId);
@@ -394,15 +408,18 @@ function liveRecalc(feed){
   // re-simulate the bracket: this week live, later weeks from projections
   const by={}; O.teams.forEach(t=>{ if(t.seedNow<=O.playoffTeams) by[t.seedNow]=t; });
   const pairs=[[1,8],[4,5],[3,6],[2,7]].map(([a,b])=>[by[a],by[b]]);
-  if(pairs.some(p=>!p[0]||!p[1])||po.length<3) return;
+  const R=O.playoffResults||{}, wks=[0,1,2].map(k=>O.playoffWeekStart+k);
+  if(pairs.some(p=>!p[0]||!p[1])) return;
   const N=20000, c={}; O.teams.forEach(t=>c[t.teamId]={s:0,f:0,w:0});
   const sc=(t,wk)=> t.proj[wk] + ((wk===w&&t.sdNext!=null)?t.sdNext:O.weeklySD)*gaussian();
+  // a round already played sends its real winner through
+  const play=(a,b,wk)=> R[wk] ? (R[wk].includes(a.teamId)?a:b) : (sc(a,wk)>=sc(b,wk)?a:b);
   for(let n=0;n<N;n++){
-    const q=pairs.map(([a,b])=> sc(a,po[0])>=sc(b,po[0])?a:b);
+    const q=pairs.map(([a,b])=> play(a,b,wks[0]));
     q.forEach(t=>c[t.teamId].s++);
-    const s=[ sc(q[0],po[1])>=sc(q[1],po[1])?q[0]:q[1], sc(q[2],po[1])>=sc(q[3],po[1])?q[2]:q[3] ];
+    const s=[ play(q[0],q[1],wks[1]), play(q[2],q[3],wks[1]) ];
     s.forEach(t=>c[t.teamId].f++);
-    c[(sc(s[0],po[2])>=sc(s[1],po[2])?s[0]:s[1]).teamId].w++;
+    c[play(s[0],s[1],wks[2]).teamId].w++;
   }
   O.teams.forEach(t=>{ if(t.seedNow>O.playoffTeams) return; const k=c[t.teamId];
     t.pSemis=k.s/N; t.pFinal=k.f/N; t.pChamp=k.w/N; t.american=american(t.pChamp); t.decimal=t.pChamp>0?+(1/t.pChamp).toFixed(2):null; });

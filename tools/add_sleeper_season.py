@@ -464,6 +464,19 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     po_start, n_po = s["playoff_week_start"], s.get("playoff_teams", 6)
     rounds = 3 if n_po > 4 else 2
     po_weeks = list(range(po_start, po_start + rounds))
+    # playoff rounds already decided (winners by week), from Sleeper's bracket
+    po_won, po_pts = {}, {}
+    if last_week >= po_start - 1:
+        br = get(f"/league/{league_id}/winners_bracket") or []
+        for k, wk in enumerate(po_weeks):
+            ms = [m for m in br if m.get("r") == k + 1 and not m.get("p")]
+            if ms and all(m.get("w") for m in ms):
+                po_won[wk] = [m["w"] for m in ms]
+                po_pts[wk] = {str(m["roster_id"]): m.get("points") or 0 for m in get(f"/league/{league_id}/matchups/{wk}")}
+            else:
+                break
+    n_done = len(po_won)
+    nxt_w = last_week + 1 if last_week + 1 < po_start else po_start + n_done
     first = max(1, last_week)                       # earliest week either run simulates
     all_weeks = list(range(first, po_start)) + po_weeks
     playing = {w: {g["home"] for g in sched if g["week"] == w} | {g["away"] for g in sched if g["week"] == w}
@@ -484,7 +497,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         return p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
 
     # weekly stats: used for points per game (skipping games a player barely played) and matchup strength
-    week_stats = {w: get(f"/stats/nfl/regular/{Y}/{w}") for w in range(1, last_week + 1)}
+    week_stats = {w: get(f"/stats/nfl/regular/{Y}/{w}") for w in range(1, nxt_w)}
 
     def ppg(pid):
         """Points per game, leaving out games where he played 30% or fewer of his team's offensive snaps."""
@@ -524,7 +537,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
             val = 0.6 * avg                         # active but unprojected: discounted
         # a stale Out/Doubtful tag (left over from last week) is ignored when Sleeper projects him to play
         stale = pr > 0 and p.get("injury_status") == "Out"
-        return val * (SHORT.get(p.get("injury_status"), 1.0) if w == last_week + 1 and not stale else 1.0)
+        return val * (SHORT.get(p.get("injury_status"), 1.0) if w == nxt_w and not stale else 1.0)
 
     def best_lineup(pids, w, want_ids=False):
         pool = sorted(((expect(p, w), players.get(p, {}).get("position"), p) for p in pids), reverse=True)
@@ -542,7 +555,6 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     means = {w: np.array([best_lineup(rosters[r].get("players") or [], w) for r in rids]) for w in all_weeks}
 
     # the coming week: use the lineups managers have actually set in Sleeper (empty slots get the best bench option)
-    nxt_w = last_week + 1
     set_starters, live_pts = {}, {}
     if nxt_w in all_weeks:
         for m in get(f"/league/{league_id}/matchups/{nxt_w}"):
@@ -607,8 +619,9 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 w_[b] += 1 if g["p2"] > g["p1"] else 0.5 if g["p1"] == g["p2"] else 0
         return w_, pf_
 
-    def simulate(through, M=None, N=SIMS):
+    def simulate(through, M=None, N=SIMS, fixed=None):
         M = M or means
+        fixed = n_done if fixed is None else fixed
         rng = np.random.default_rng(2026 + through)
         w0, pf0 = record_through(through)
         wins = np.tile(w0, (N, 1)); pf = np.tile(pf0, (N, 1))
@@ -631,20 +644,24 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
         # ASFM bracket: (1v8 winner) meets (4v5 winner); (3v6 winner) meets (2v7 winner)
         bracket = [(0, 7), (3, 4), (2, 5), (1, 6)] if n_po == 8 else [(0, 3), (1, 2)]
         sc = M[po_weeks[0]] + SDW[po_weeks[0]] * rng.standard_normal((N, T))
-        alive = [np.where(sc[rows, seeds[:, a]] >= sc[rows, seeds[:, b]], seeds[:, a], seeds[:, b]) for a, b in bracket]
-        for wk in po_weeks[1:]:
+        def play(a, b, k):
+            if k < fixed:                       # round already played: the real winner advances
+                won = np.array([idx[r] for r in po_won[po_weeks[k]]])
+                return np.where(np.isin(a, won), a, b)
+            return np.where(sc[rows, a] >= sc[rows, b], a, b)
+        alive = [play(seeds[:, a], seeds[:, b], 0) for a, b in bracket]
+        for k, wk in enumerate(po_weeks[1:], 1):
             for t in alive:
                 np.add.at(semis if len(alive) == 4 else final, t, 1)
             sc = M[wk] + SDW[wk] * rng.standard_normal((N, T))
-            alive = [np.where(sc[rows, alive[i]] >= sc[rows, alive[i + 1]], alive[i], alive[i + 1])
-                     for i in range(0, len(alive), 2)]
+            alive = [play(alive[i], alive[i + 1], k) for i in range(0, len(alive), 2)]
         np.add.at(champ, alive[0], 1)
         return {"made": made / N, "semis": semis / N, "final": final / N, "champ": champ / N,
                 "seed": seed_sum / N, "reg_win": reg_win}
 
     now_ = simulate(last_week)
-    before = simulate(last_week - 1) if last_week >= 1 else None
-    weeks_left = list(range(last_week + 1, po_start)) + po_weeks
+    before = simulate(last_week, fixed=n_done - 1) if n_done else (simulate(last_week - 1) if last_week >= 1 else None)
+    weeks_left = list(range(last_week + 1, po_start)) + po_weeks[n_done:]
 
     # ---- key player: how much title equity each team gets from its most important player ----
     KS = 20000
@@ -697,7 +714,7 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     for g in sched:
         opp_of[(g["week"], g["home"])] = g["away"]; opp_of[(g["week"], g["away"])] = g["home"]
     allowed = defaultdict(lambda: defaultdict(float)); gp_def = defaultdict(int)
-    for w in range(1, last_week + 1):
+    for w in range(1, nxt_w):
         st = week_stats[w]
         for t in {t for (wk, t) in opp_of if wk == w}:
             gp_def[t] += 1
@@ -808,7 +825,9 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     print(f"Live odds: {SIMS:,} sims, weekly SD {sd:.1f}. Favorite: {out[0]['manager']} {out[0]['pChamp']:.1%}")
     return {"year": Y, "leagueId": league_id, "generated": stamp, "sims": SIMS, "throughWeek": last_week, "weeklySD": round(sd, 1),
             "weeksLeft": weeks_left, "playoffWeekStart": po_start, "playoffTeams": n_po, "lineupWeek": weeks_left[0],
-            "teams": out, "games": games, "kickoffs": kickoffs}
+            "teams": out, "games": games, "kickoffs": kickoffs,
+            "playoffResults": {str(w): [str(r) for r in v] for w, v in po_won.items()},
+            "playoffScores": {str(w): v for w, v in po_pts.items()}}
 
 
 if __name__ == "__main__":

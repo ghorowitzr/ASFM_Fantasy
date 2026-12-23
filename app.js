@@ -108,15 +108,29 @@ function muPairs(O){
 const conPairs = O => (O.consolation||[]).filter(g=>g.week===O.lineupWeek)
   .map(g=>[O.teams.find(t=>t.teamId===g.t1),O.teams.find(t=>t.teamId===g.t2)]).filter(p=>p[0]&&p[1]);
 function odyssey(O){
-  // the Toilet Bowl final: in Sleeper's losers bracket the lower score advances, so the loser of this game goes
-  const g=(O.consolation||[]).find(x=>x.p===1&&x.week===O.lineupWeek); if(!g) return '';
-  const a=O.teams.find(t=>t.teamId===g.t1), b=O.teams.find(t=>t.teamId===g.t2); if(!a||!b) return '';
-  const pa=1-winP(a,b,O.lineupWeek), side=(t,p)=>`<div class="ody-s ${p>=0.5?'doom':''}">${logo(faceOf(t),t.manager,64)}
+  const w=O.lineupWeek, gs=(O.consolation||[]).filter(x=>x.week===w), T=id=>O.teams.find(t=>t.teamId===id);
+  if(!gs.length) return '';
+  const fw=gs[0].odysseyWeek;
+  let odds=[];
+  if(fw && fw!==w && gs.length===2){
+    // lose this week, then lose the Week ${fw} decider to the other game's loser
+    const G=gs.map(g=>[T(g.t1),T(g.t2)]); if(G.flat().some(t=>!t)) return '';
+    const lose=(x,y)=>1-winP(x,y,w);
+    G.forEach((g,k)=>g.forEach((x,s_)=>{ const y=g[1-s_], H=G[1-k];
+      const pl=lose(x,y), fin=H.reduce((acc,z,m)=>acc+lose(z,H[1-m])*(1-winP(x,z,fw)),0);
+      odds.push([x,pl*fin]); }));
+  } else {
+    const g=gs.find(x=>x.p===1)||gs[0], a=T(g.t1), b=T(g.t2); if(!a||!b) return '';
+    const pa=1-winP(a,b,w); odds=[[a,pa],[b,1-pa]];
+  }
+  odds.sort((x,y)=>y[1]-x[1]);
+  const top=odds[0][1];
+  const side=([t,p])=>`<div class="ody-s ${p===top?'doom':''}">${logo(faceOf(t),t.manager,64)}
       <div class="ody-n"><b>${esc(t.manager)}</b><small>${esc(t.teamName)}</small></div>
       <div class="ody-p">${(p*100).toFixed(1)}%<small>${ml(american(p),p)}</small></div></div>`;
   return `<div class="ody"><div class="ody-h"><span class="ody-art">⛵🌊🏛️</span><div><div class="ody-t">The Odyssey Odds</div>
-      <p class="ody-d">The consolation punishment for this year is titled The Odyssey, for they will partake in a long and arduous journey through the hazardous environment of San Pedro, where they will engage with the most treacherous of foes, belligerent of comrades, and relentless of quests. The loser of ${esc(a.manager)} vs ${esc(b.manager)} sets sail.</p></div></div>
-    <div class="ody-row">${side(a,pa)}<div class="ody-vs">VS</div>${side(b,1-pa)}</div></div>`;
+      <p class="ody-d">The consolation punishment for this year is titled The Odyssey, for they will partake in a long and arduous journey through the hazardous environment of San Pedro, where they will engage with the most treacherous of foes, belligerent of comrades, and relentless of quests. ${fw&&fw!==w?`The losers of this week's two games meet in Week ${fw}, and the loser of that one sets sail.`:'The loser of this game sets sail.'}</p></div></div>
+    <div class="ody-row ${odds.length>2?'four':''}">${odds.length>2?odds.map(side).join(''):side(odds[0])+'<div class="ody-vs">VS</div>'+side(odds[1])}</div></div>`;
 }
 function pooHub(O){
   const pairs = conPairs(O); if(!pairs.length) return '';

@@ -438,6 +438,10 @@ LINEUP = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"]
 FLEX_OK = {"RB", "WR", "TE"}
 
 
+# consolation bracket as the league runs it, by season and week (Sleeper's losers bracket is ignored then)
+CONSOLATION_OVERRIDE = {2026: {16: [(1, 12), (10, 5)]}}
+
+
 def american(p):
     """Fair (no-vig) American moneyline for probability p."""
     if p <= 0:
@@ -811,13 +815,23 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
              for (w, a, b), p in sorted(now_["reg_win"].items())]
     # consolation (toilet bowl) games still to be played this round
     consolation = []
+    ovr = CONSOLATION_OVERRIDE.get(Y, {}).get(nxt_w)
+    if ovr:
+        # the league redid the consolation bracket by hand: Week 15 doesn't count, the same pairs replay
+        # in Week 16, and the two losers meet in Week 17 for last place (The Odyssey)
+        consolation = [{"t1": str(a_), "t2": str(b_), "week": nxt_w, "odysseyWeek": po_start + rounds - 1}
+                       for a_, b_ in ovr]
     try:
+        if ovr:
+            raise StopIteration
         lb = get(f"/league/{league_id}/losers_bracket") or []
         open_ = [m for m in lb if not m.get("w") and m.get("t1") and m.get("t2")]
         if open_:
             r0 = min(m["r"] for m in open_)
             consolation = [{"t1": str(m["t1"]), "t2": str(m["t2"]), "p": m.get("p"), "week": po_start + r0 - 1}
                            for m in sorted(open_, key=lambda m: (m.get("p") or 0, m["m"])) if m["r"] == r0]
+    except StopIteration:
+        pass
     except Exception as ex:
         print("  consolation bracket unavailable:", ex)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

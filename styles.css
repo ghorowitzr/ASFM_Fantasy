@@ -996,3 +996,5 @@ body.nq-quiet .nq-spark polyline{stroke-dashoffset:0}
 .ody-p{font-family:"Anton",sans-serif;font-size:32px;color:#fff;text-align:right;line-height:1}
 .ody-p small{display:block;font-family:var(--mono);font-size:11px;color:#c9a24a;margin-top:4px}
 @media(max-width:700px){.ody-row{grid-template-columns:1fr}.ody-vs{text-align:center}.ody-t{font-size:24px}}
+.ody-row.four{grid-template-columns:repeat(2,1fr)}
+@media(max-width:700px){.ody-row.four{grid-template-columns:1fr}}

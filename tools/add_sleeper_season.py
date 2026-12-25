@@ -567,6 +567,26 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     # NFL games of the coming week that have kicked off (their players' points are real, not projected)
     started = {t for g in sched if g["week"] == nxt_w and g.get("status") not in (None, "pre_game")
                for t in (g["home"], g["away"])}
+    # kickoff times for the coming week (lets the page estimate how much of a live game is left)
+    kickoffs = {}
+    try:
+        url = (f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
+               f"?seasontype=2&week={nxt_w}&dates={Y}")
+        with urllib.request.urlopen(url, timeout=60) as resp:
+            for ev in json.load(resp).get("events", []):
+                for c in ev["competitions"][0]["competitors"]:
+                    ab = c["team"]["abbreviation"]
+                    kickoffs[{"WSH": "WAS"}.get(ab, ab)] = ev["date"]
+    except Exception as ex:
+        print("  kickoff times unavailable:", ex)
+    done_teams = {t for g in sched if g["week"] == nxt_w and g.get("status") == "complete"
+                  for t in (g["home"], g["away"])}
+    def game_frac(tm):
+        ko = kickoffs.get(tm) if isinstance(kickoffs, dict) else None
+        if not ko:
+            return 0.5
+        mins = (datetime.now(timezone.utc) - datetime.fromisoformat(ko.replace("Z", "+00:00"))).total_seconds() / 60
+        return min(0.97, max(0.03, mins / 190))
     def played(pid):
         p = players.get(pid, {})
         return (p.get("team") or (pid if p.get("position") == "DEF" else None)) in started
@@ -586,7 +606,13 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
                 if pid:
                     bench.remove(pid)
             if pid and played(pid):
-                rows_.append((slot, pid, float(live_pts.get(r, {}).get(pid) or 0.0)))
+                act = float(live_pts.get(r, {}).get(pid) or 0.0)
+                p_ = players.get(pid, {})
+                tm = p_.get("team") or (pid if p_.get("position") == "DEF" else None)
+                if tm in done_teams or p_.get("position") == "DEF":
+                    rows_.append((slot, pid, act))   # final, or a defense: its live score stands
+                else:                                # in progress: points so far + unplayed share of the projection
+                    rows_.append((slot, pid, act + expect(pid, w) * (1 - game_frac(tm))))
             else:
                 rows_.append((slot, pid, expect(pid, w) if pid else 0.0))
         return rows_
@@ -835,18 +861,6 @@ def live_odds(league, league_id, Y, rosters, team, players, weeks, last_week, sl
     except Exception as ex:
         print("  consolation bracket unavailable:", ex)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    # kickoff times for the coming week (lets the page estimate how much of a live game is left)
-    kickoffs = {}
-    try:
-        url = (f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
-               f"?seasontype=2&week={weeks_left[0]}&dates={Y}")
-        with urllib.request.urlopen(url, timeout=60) as resp:
-            for ev in json.load(resp).get("events", []):
-                for c in ev["competitions"][0]["competitors"]:
-                    ab = c["team"]["abbreviation"]
-                    kickoffs[{"WSH": "WAS"}.get(ab, ab)] = ev["date"]
-    except Exception as ex:
-        print("  kickoff times unavailable:", ex)
     print(f"Live odds: {SIMS:,} sims, weekly SD {sd:.1f}. Favorite: {out[0]['manager']} {out[0]['pChamp']:.1%}")
     return {"year": Y, "leagueId": league_id, "generated": stamp, "sims": SIMS, "throughWeek": last_week, "weeklySD": round(sd, 1),
             "weeksLeft": weeks_left, "playoffWeekStart": po_start, "playoffTeams": n_po, "lineupWeek": weeks_left[0],

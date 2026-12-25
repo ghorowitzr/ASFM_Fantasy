@@ -440,6 +440,7 @@ function liveRecalc(feed){
       const base = x.pre!=null ? x.pre : x.exp, st = feed.status[x.nfl]||'pre_game', act=+(pp[x.id]||0);
       let v, r;
       if(st==='complete'){ v=act; r=0; }
+      else if(st==='in_game' && x.pos==='DEF'){ v=act; r=0; }   // a defense doesn't pile up points as the game goes on: its live score stands
       else if(st==='in_game'){ r=base*(1-gameFrac(x.nfl,feed)); v=act+r; }
       else { v=base; r=base; }
       x.exp=+v.toFixed(1); x.done=st==='complete'; x.live=st==='in_game'; x.act=act;

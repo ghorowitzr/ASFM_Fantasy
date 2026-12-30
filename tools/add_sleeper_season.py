@@ -439,7 +439,7 @@ FLEX_OK = {"RB", "WR", "TE"}
 
 
 # consolation bracket as the league runs it, by season and week (Sleeper's losers bracket is ignored then)
-CONSOLATION_OVERRIDE = {2026: {16: [(1, 12), (10, 5)]}}
+CONSOLATION_OVERRIDE = {2026: {16: [(1, 12), (10, 5)], 17: [(10, 12)]}}
 
 
 def american(p):
